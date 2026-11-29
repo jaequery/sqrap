@@ -30,7 +30,7 @@ export const CURATED_SOURCES = new Set([
   "palate", "peekpaper", "refto", "uidesignstudio", "theresponsive", "webavantgardes",
   "somewhatcreative", "webdesignerdepot", "webdesigninspiration", "studioeditorspick",
   "bestsaaswebdesigns", "designforb2b", "finpantheon", "cryptodesignclub", "mesh3d", "3dwebsites",
-  "capinspo",
+  "capinspo", "loadmore",
   // Online stores hand-picked for design
   "dtcgallery", "ecomgallery", "headlessclub", "shopsiteawards", "storefolio", "storefront",
   "storeinspo", "tinyblocks", "wpgallery",

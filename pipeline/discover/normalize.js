@@ -70,6 +70,7 @@ export const BLOCKLIST = Object.freeze([
   "ilovecreatives.com", "vibrant.design", "2-wg.com", "katapick.com", "museumofwebsites.com",
   "tilda.cc", "tilda.ws", "tildacdn.com",
   "reffit.cc", "noiced.com", "curation.systems", "thecolophon.com", "leadershipfolios.com", "uiuxshowcase.com",
+  "pretzel.design",
   "techstars.com", "f.inc", "a16z.com", "a16zspeedrun.com", "ycombinator.com",
 ]);
 

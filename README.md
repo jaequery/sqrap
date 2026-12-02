@@ -3,14 +3,28 @@
 A public design-inspiration library of real, well-designed websites. A local
 pipeline discovers sites, captures them at desktop and mobile widths, and
 publishes the ones that pass a quality gate. Visitors browse sites and their
-screens, search, and filter by platform, page pattern, industry, color, theme, style and country. There is no
-sign-in and nothing is saved.
+screens, search, and filter by platform, page pattern, industry, color, theme, style and country. Browsing
+needs no account; visitors who sign in (email and password, or Google) can save
+sites and pages to their Liked view (see [Accounts](#accounts)).
 
 Every captured site is shown with a link to its source domain. The pipeline
 honors robots.txt, never presents a site's logo as Sqrap's own, and skips any
 domain that has opted out. The browse UI reads the database through the route
 handlers below, and shows only `approved` sites whose domain is not in
 `optouts`.
+
+## Screenshots
+
+From the live site, [www.sqrap.com](https://www.sqrap.com):
+
+<p>
+  <img src="docs/screenshots/browse.webp" alt="Browse view: the grid of captured sites, each labeled with its name, industry and source domain" width="49%">
+  <img src="docs/screenshots/screens.webp" alt="Screens view filtered to Pricing pages, with filter chips and source domains" width="49%">
+</p>
+<p>
+  <img src="docs/screenshots/site.webp" alt="A site's page (stripe.com): its tags, a link to the source, and its captured pages" width="74%">
+  <img src="docs/screenshots/mobile.webp" alt="Browse view on a phone" width="21%">
+</p>
 
 ## Community and app taxonomy
 

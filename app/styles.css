@@ -389,7 +389,10 @@ a.accel-badge:hover { background: var(--surface); }
 /* ---------- Lightbox ---------- */
 .lightbox { position: fixed; inset: 0; z-index: 50; background: var(--scrim); display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); }
 .lightbox[hidden] { display: none; }
-.lb-bar { display: flex; align-items: center; gap: 12px; padding: 16px 20px; color: #fff; }
+.lb-bar { position: relative; display: flex; align-items: center; gap: 12px; padding: 16px 20px; color: #fff; }
+/* Download / Copy feedback, a pill under the bar's buttons. */
+.lb-status { position: absolute; top: calc(100% - 8px); right: 20px; z-index: 1; padding: 6px 14px; border-radius: var(--r-pill); background: var(--ink); color: #fff; font-size: 14.5px; white-space: nowrap; pointer-events: none; }
+.lb-status:empty { display: none; }
 .lb-title { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .lb-title b { font-weight: 500; font-size: 16px; }
 .lb-title span { color: var(--mute); font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -610,6 +613,7 @@ dialog p code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--
   .lb-bar { padding: 12px; gap: 8px; }
   .lb-similar { padding: 0 11px; }
   .lb-similar span { display: none; }
+  .lb-status { right: 12px; }
   dialog { padding: 24px; }
   .toolbar.is-sentence { padding-top: 36px; }
   .agent-note { margin-top: 16px; }

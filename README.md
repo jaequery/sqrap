@@ -792,6 +792,14 @@ store. Before
 any site is judged, `SQRAP_SHOW_UNJUDGED=1 npm run dev` also shows `captured`
 sites, so a fresh capture can be browsed without an API key.
 
+The viewer (click any page or section) has **Download** and **Copy** buttons,
+free and without an account. Download (`D`) saves the image on screen, the full
+page or the section crop, as WebP named after its domain, for example
+`stripe.com-pricing-desktop.webp` or `stripe.com-hero.webp`. Copy (`C`) puts
+it on the clipboard as PNG, so it pastes straight into Figma; a page taller
+than the browser's canvas limit (16,384 px a side) is copied scaled down and
+says so. Browsers without image clipboard support show no Copy button.
+
 | Route | Returns |
 | --- | --- |
 | `GET /api/library/meta` | the taxonomy with public counts per platform, pattern, section type, industry, color, theme and style, plus the countries that have public sites (with their region) |

@@ -806,6 +806,14 @@ store. Before
 any site is judged, `SQRAP_SHOW_UNJUDGED=1 npm run dev` also shows `captured`
 sites, so a fresh capture can be browsed without an API key.
 
+The viewer (click any page or section) has **Download** and **Copy** buttons,
+free and without an account. Download (`D`) saves the image on screen, the full
+page or the section crop, as WebP named after its domain, for example
+`stripe.com-pricing-desktop.webp` or `stripe.com-hero.webp`. Copy (`C`) puts
+it on the clipboard as PNG, so it pastes straight into Figma; a page taller
+than the browser's canvas limit (16,384 px a side) is copied scaled down and
+says so. Browsers without image clipboard support show no Copy button.
+
 | Route | Returns |
 | --- | --- |
 | `GET /api/library/meta` | the taxonomy with public counts per platform, pattern, section type, industry, color, theme and style, plus the countries that have public sites (with their region) |
@@ -813,6 +821,7 @@ sites, so a fresh capture can be browsed without an API key.
 | `GET /api/sites/<id>` | one site with its pages, screens and sections (404 unless public) |
 | `GET /api/screens?…same filters…&cursor&limit=36` | page screenshots |
 | `GET /api/sections?type&…same filters…&cursor&limit=36` | section crops |
+| `GET /api/similar?id&kind&type&platform&limit=24` | "More like this": sections or screens of other public sites that look like the section or home-page screen `id` (see Similarity search) |
 | `GET /api/suggest?q` | up to 8 suggestions for the search box: page patterns, section types, industries, then sites |
 | `GET /shots/<siteId>/<file>.webp` | a captured image of a public site, cached as immutable (any site for the admin, uncached) |
 
@@ -1058,9 +1067,44 @@ browsing never requires an account. It is hand-rolled, with no auth library:
   with that email. If that account had a password (which was never verified by
   email), the password and its sessions are dropped, so whoever pre-registered the
   address cannot keep access; the owner signs in with Google.
-- Routes: `app/api/auth/{signup,login,logout,me}` and `google/{start,callback}`;
-  `lib/auth.js` holds the server logic; the dialog lives in `app/page.jsx` and
-  `lib/sqrap.js` (`#/signin`, `#/signup`).
+- Password reset: "Forgot password?" in the sign-in dialog (`#/forgot`) posts
+  `POST /api/auth/forgot` `{ email }`, which always answers the same 200: the
+  lookup and the email run after the response, so neither the answer nor its
+  timing says whether the address has an account. A password account gets a
+  link to `#/reset?token=…` (works once, for 1 hour); a Google-only account gets
+  a hint to sign in with Google; an unknown address gets nothing. It is limited
+  to 10 requests per client and 3 per address per hour. `POST /api/auth/reset`
+  `{ token, password }` sets the new password, ends every session of the
+  account (and spends its other reset links), marks the email verified and signs
+  the caller in. An expired or used link answers 400 with a clear message.
+- Email verification: a password sign-up gets a link to `#/verify?token=…`
+  (7 days); `POST /api/auth/verify` `{ token }` sets `users.email_verified_at`
+  without signing anyone in. Until then the account menu shows a dismissible
+  "Confirm your email" note with "Resend link" (`POST /api/auth/verify/resend`,
+  signed in, 3 per account per hour). Nothing is blocked while unverified, and
+  a verified email grants nothing more: admin still needs a linked Google
+  identity and no password. Google sign-ins count as verified.
+- The page reads a link's token and takes it out of the URL at once
+  (`history.replaceState`). Tokens are 32 random bytes; table `auth_tokens`
+  (migration `015`) keeps only their SHA-256, with purpose, expiry and `used_at`.
+  A Google sign-in that drops a squatter's password also spends that account's
+  outstanding links. Forgot, reset, verify and resend require a JSON body and an
+  `Origin` matching the host.
+- Email goes out through [Resend](https://resend.com) (`lib/email.js`, plain
+  `fetch`, no SDK). Owner setup, once: add Resend from the Vercel Marketplace
+  (Storage/Integrations → Resend) so the project gets `RESEND_API_KEY`, verify
+  the sending domain (e.g. `sqrap.com`) in Resend's dashboard, and set
+  `SQRAP_EMAIL_FROM` (default `Sqrap <no-reply@sqrap.com>`) to an address on it.
+  Links point at `SQRAP_PUBLIC_URL`, else Vercel's production domain
+  (`VERCEL_PROJECT_PRODUCTION_URL`), never at the request's Host in production.
+  Without `RESEND_API_KEY`, local dev prints each email (link included) to the
+  server console; production hides "Forgot password?" and the verify note
+  (`GET /api/auth/me` reports `emailEnabled: false`) and the forgot and resend
+  routes answer 404.
+- Routes: `app/api/auth/{signup,login,logout,me,forgot,reset,verify}`,
+  `verify/resend` and `google/{start,callback}`; `lib/auth.js` holds the server
+  logic; the dialog lives in `app/page.jsx` and `lib/sqrap.js` (`#/signin`,
+  `#/signup`, `#/forgot`, `#/reset`, `#/verify`).
 
 ### Saved designs (Liked)
 
@@ -1083,7 +1127,44 @@ page on one platform), Pinterest-style, and find them all at `#/liked`.
   (`{ siteId, pageId?, platform?, liked }`, JSON only) and `GET /api/likes/items`
   (the saved sites and pages for the Liked view). At most 500 saves per account.
 
-Not built yet: email verification, password reset and named collections (boards).
+### Boards
+
+Boards are named collections of saved designs ("Pricing pages", "Client X
+moodboard"), free and as many as anyone needs.
+
+- A board button sits next to every heart (site and page cards, a site's header,
+  the lightbox). It opens a menu of the account's boards, with a check on those
+  that hold the design, and "New board…", which creates a board with the design
+  already on it. Signed out it opens `#/signin`.
+- Boards and Liked are separate: adding to a board does not like the design, and
+  un-liking does not take it off a board. Liked stays the list of every save.
+- `#/boards` (the "Boards" top-bar link and account-menu item) lists the
+  account's boards, last changed first, with a cover (the newest design on it)
+  and a count, and creates new ones. `#/board/<id>` is one of them: rename,
+  make public or private, copy the public link, delete (after a confirm) and
+  remove designs.
+- A public board has a link `#/b/<share id>` that anyone can open, signed in or
+  not. It shows the board's name and its designs, each with its source domain
+  link, and nothing about the owner (no email, and no name: the stored name
+  comes from Google, not from a display name the owner chose to publish).
+  Making the board private makes the link fall back to the browse view, and
+  making it public again draws a new link, so old ones stay dead. The share id
+  is 16 random URL-safe characters, separate from the board id.
+- A board that is not yours, private, deleted or unknown falls back to the
+  browse view at `#/board/<id>` and `#/b/<share id>`, and its API routes answer
+  the same 404, so nobody learns whether a private board exists.
+- Like saves, items of sites that stop being public (not approved, or opted
+  out) are hidden on every board view, not deleted.
+- Tables `boards` and `board_items` (migration `016`). Items use the same
+  `site:<site id>` / `page:<page id>:<platform>` targets as `likes`.
+- Routes (JSON bodies only; mutations also need an `Origin` matching the host):
+  `GET /api/boards` (the account's boards; `?target=` adds `has` per board),
+  `POST /api/boards` (`{ name }`), `GET /api/boards/<id>` (owner only),
+  `PATCH /api/boards/<id>` (`{ name?, isPublic? }`), `DELETE /api/boards/<id>`
+  (`{}`), `POST /api/boards/<id>/items` (`{ siteId, pageId?, platform?, add }`)
+  and `GET /api/boards/shared/<share id>` (anyone, only while public).
+- Limits, against abuse rather than to sell an upgrade: 200 boards per account,
+  1,000 designs per board, names of 1 to 60 characters.
 
 ## Design catalog for agents (no key)
 
@@ -1206,6 +1287,26 @@ stopped and run again. When a site leaves public view, `purgeSiteShots` deletes
 its embeddings. `AI_GATEWAY_BASE_URL` points the client at another
 OpenAI-compatible `/embeddings` endpoint, such as a local stub.
 
+### More like this (browse UI, no key)
+
+Visitors use the same search without a key. Section and screen cards, and the
+lightbox, carry a "More like this" button when the item has an embedding (the
+browse shapes have `similar: true`; only sections and home-page screens are
+embedded). It opens `#/similar/<id>`: the item on top with its source domain,
+then the most similar ones from other sites, each opening in the lightbox. An
+unknown, non-public or not-yet-embedded id falls back to the browse view.
+
+`GET /api/similar?id=<section or screen id>` backs it. It reuses the item's
+stored vector (`nearestToId` in `lib/embeddings.js`, shared with
+`find_similar`), so it makes no embedding call and charges no quota; there is
+no upload mode (that stays on `/api/v1/similar`). It answers
+`{ data: { kind, source, items, total, next: null } }` in the browse card
+shapes, `source` being the query item; `kind`, `type` and `platform` narrow it
+as in `find_similar`, and `limit` defaults to 24 (at most 48). It answers 404
+for an unknown, non-public or not-embedded id and 400 for an unknown filter
+value, allows 60 requests a minute per client address (`x-sqrap-peer`, as the
+auth routes), and is cached for 5 minutes (`s-maxage=300`).
+
 ```sh
 npm run db:migrate                    # 009: pgvector and the embeddings table
 npm run embed:backfill                # dry run: 50 sections, estimated total cost
@@ -1312,7 +1413,8 @@ after verifying the sqrap.com domain.
 - `app/designs.md/route.js`, `app/designs/[ref]/route.js`, `lib/agent-catalog.js`, `lib/claim.js`: the keyless markdown design catalog for agents and Sqrap's claim (see Design catalog for agents)
 - `app/api/auth/**`, `lib/auth.js`: accounts (see Accounts) and API keys
 - `app/api/likes/**`: saved designs and the Liked view's data (see Saved designs)
-- `lib/embeddings.js`, `pipeline/embed.js`, `scripts/backfill-embeddings.js`: image embeddings and find_similar (see Similarity search)
+- `app/api/boards/**`, `lib/boards.js`: boards and public board links (see Boards)
+- `lib/embeddings.js`, `lib/embed-model.js`, `pipeline/embed.js`, `scripts/backfill-embeddings.js`, `app/api/similar/route.js`: image embeddings, find_similar and the browse UI's More like this (see Similarity search)
 - `app/api/v1/**`, `lib/agent-api.js`, `lib/agent-quota.js`, `lib/openapi.js`, `app/api/account/keys/**`: the agent API, its quota and usage counters, its OpenAPI spec and key management (see Agent API)
 - `next.config.mjs`: stamps each request with its real socket address for the admin guard and the rate limit
 - `lib/sqrap.js`: hash routing, search and filters, fetching from the API, infinite scroll, rendering and the lightbox
@@ -1320,8 +1422,10 @@ after verifying the sqrap.com domain.
 ## URLs
 
 State lives in the hash, so every view can be shared:
-`#/apps` (sites), `#/screens`, `#/sections`, `#/app/<id>` (one site), `#/liked`
-(the signed-in account's saved sites and pages), `#/keys` (the API keys dialog,
+`#/apps` (sites), `#/screens`, `#/sections`, `#/app/<id>` (one site),
+`#/similar/<id>` (more like a section or home-page screen), `#/liked`
+(the signed-in account's saved sites and pages), `#/boards` and `#/board/<id>`
+(the account's boards), `#/b/<share id>` (a public board), `#/keys` (the API keys dialog,
 after signing in), plus
 `?q=&platform=&pattern=&section=&industry=&color=&theme=&style=&country=`. `platform`
 is `desktop` or `mobile`, `color` a color bucket, `theme` `light` or `dark`,

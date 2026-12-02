@@ -10,7 +10,7 @@ const LIMIT = 600; // clicks per address per window
 const WINDOW_MS = 10 * 60 * 1000;
 const hits = (globalThis.__sqrapClickHits ??= new Map());
 const LOCAL = /^(127\.|::1$|::ffff:127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|fc|fd)/i;
-const VIEWS = new Set(["apps", "screens", "sections", "app", "liked"]);
+const VIEWS = new Set(["apps", "screens", "sections", "app", "liked", "similar"]);
 
 // The caller's address, as in app/api/removal: the socket peer stamped by
 // next.config.mjs, or the last X-Forwarded-For hop when that peer is a local proxy.

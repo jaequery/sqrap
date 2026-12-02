@@ -35,6 +35,7 @@ export default function Page() {
           </div>
           <button className="top-link" id="about-btn" type="button">About</button>
           <a className="top-link" id="liked-link" href="#/liked">Liked</a>
+          <a className="top-link" id="boards-link" href="#/boards">Boards</a>
           <div className="account" id="account"></div>
         </div>
       </header>
@@ -49,6 +50,9 @@ export default function Page() {
         <div className="toolbar" id="toolbar"></div>
         <section className="view" id="view" aria-live="polite"></section>
       </main>
+
+      {/* The "Add to board" menu (lib/sqrap.js toggleBoardMenu), placed under whichever board button opened it. */}
+      <div className="menu board-menu" id="board-menu" role="menu" aria-label="Add to board" hidden></div>
 
       <div className="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Screenshot viewer"></div>
 
@@ -88,21 +92,23 @@ export default function Page() {
         <h2 id="auth-title">Sign in</h2>
         <a className="chip chip-outline google-btn" id="auth-google" href="/api/auth/google/start" hidden>Continue with Google</a>
         <form id="auth-form" noValidate>
+          <p className="auth-lead" id="auth-lead" hidden></p>
           <label className="field" data-field="email">Email
             <input name="email" type="email" autoComplete="email" placeholder="you@example.com" required maxLength={254} />
             <small className="err" hidden></small>
           </label>
-          <label className="field" data-field="password">Password
+          <label className="field" data-field="password"><span id="auth-password-label">Password</span>
             <input name="password" type="password" autoComplete="current-password" required maxLength={200} />
             <small className="err" hidden></small>
           </label>
+          <p className="auth-forgot" id="auth-forgot" hidden><a className="link" href="#/forgot">Forgot password?</a></p>
           <p className="form-status" id="auth-status" role="status"></p>
           <div className="row">
             <button className="btn-primary" type="submit" id="auth-submit">Sign in</button>
             <button className="chip" type="button" id="auth-close">Close</button>
           </div>
         </form>
-        <p className="auth-switch"><span id="auth-switch-text"></span> <a className="link" id="auth-switch" href="#/signup">Sign up</a></p>
+        <p className="auth-switch" id="auth-switch-row"><span id="auth-switch-text"></span> <a className="link" id="auth-switch" href="#/signup">Sign up</a></p>
         <p className="auth-switch"><a className="link" href="/privacy">Privacy</a> · <a className="link" href="/terms">Terms</a></p>
       </dialog>
 

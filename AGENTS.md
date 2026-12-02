@@ -10,7 +10,8 @@ Sqrap is a public design-inspiration library, in the spirit of Mobbin but with
 its own name, branding and content. Visitors browse apps and screens, search,
 and filter by platform, UI pattern and industry. Accounts (email/password and Google, see README "Accounts") exist, but
 browsing stays open. Signed-in users can save sites and pages to their Liked view
-(`#/liked`, README "Saved designs") and collect them in named boards with optional public links (`#/boards`, README "Boards"). Signed-in users can
+(`#/liked`, README "Saved designs") and collect them in named boards with optional public links (`#/boards`, README "Boards"). Anyone can open "More like this" on a section or
+home-page screen (`#/similar/<id>`, README "Similarity search"). Signed-in users can
 create API keys for the agent API (README "Agent API"). Agents without a key read the
 markdown design catalog at `/designs.md` (README "Design catalog for agents").
 
@@ -41,7 +42,7 @@ markdown design catalog at `/designs.md` (README "Design catalog for agents").
 - To tell a loopback caller from a remote one (admin guard, rate limits), read the `x-sqrap-peer` header that `next.config.mjs` stamps from the socket; never trust `X-Forwarded-For`, because Next only fills it when the client did not send one.
 - Accounts are hand-rolled in `lib/auth.js` and `app/api/auth/*` (scrypt, hashed server-side sessions, Google via code + PKCE). Auth routes must require a JSON content type for mutations and must not echo whether an email exists on sign-in. `#/signin` and `#/signup` open the auth dialog over the current view.
 - The agent API (`app/api/v1`, and the MCP server at `app/mcp` with its tools in `lib/agent-mcp.js`) checks the bearer key and charges the quota through `agentResponse` in `lib/agent-api.js`; a new endpoint or MCP tool must go through it (or call `chargeCall` before and `recordUsage` after a success, from `lib/agent-quota.js`) so it is counted, must never hand out `full`/`lg` images, and must be added to the OpenAPI spec in `lib/openapi.js`. No per-call Postgres writes: counters live in Redis.
-- All view state lives in the URL hash (`#/apps`, `#/screens`, `#/app/<id>`, `#/liked` with query filters). Unknown routes and values fall back to the browse view.
+- All view state lives in the URL hash (`#/apps`, `#/screens`, `#/app/<id>`, `#/similar/<id>`, `#/liked` with query filters). Unknown routes and values fall back to the browse view.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

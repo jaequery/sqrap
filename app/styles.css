@@ -70,6 +70,11 @@ button.avatar:hover, button.avatar[aria-expanded="true"] { background: var(--sur
 .menu.account-menu { left: auto; right: 0; min-width: 220px; }
 .account-menu[hidden] { display: none; }
 .account-menu .menu-group { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* "Confirm your email": a hairline note at the top of the account menu with two small actions. */
+.account-menu .menu-note { margin: 0 0 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); font-size: 13.5px; color: var(--ink-2); max-width: 260px; }
+.account-menu .menu-note p { margin: 0 0 6px; }
+.account-menu .menu-note-actions { display: flex; gap: 4px; margin: 0 -8px -6px; }
+.account-menu .menu-note-actions button { height: 30px; padding: 0 8px; font-size: 13.5px; }
 .search-toggle { display: none; }
 
 /* ---------- Chip and segmented control ---------- */
@@ -312,16 +317,20 @@ a.accel-badge:hover { background: var(--surface); }
 .site-title { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
 .site-title .accel-badge { margin-left: 0; vertical-align: 0; }
 /* Save (heart) over a card's frame, top right: shown on hover or focus, always
-   once saved and on touch screens. Saved, the heart fills with --accent. */
-.like {
+   once saved and on touch screens. Saved, the heart fills with --accent.
+   "More like this" (.more-like) is the same round button, left of the heart. */
+.like, .more-like {
   position: absolute; top: 10px; right: 10px; z-index: 1;
   display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
   border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--bg); color: var(--ink); cursor: pointer;
   opacity: 0; transition: opacity 0.2s ease, background-color 0.2s ease;
 }
-.card:hover .like, .card:focus-within .like, .like[aria-pressed="true"] { opacity: 1; }
-.like:hover { background: var(--surface); }
-@media (hover: none) { .like { opacity: 1; } }
+.card:hover .like, .card:focus-within .like, .like[aria-pressed="true"],
+.card:hover .more-like, .card:focus-within .more-like { opacity: 1; }
+.like:hover, .more-like:hover { background: var(--surface); }
+.like ~ .more-like { right: 54px; }
+.board-btn ~ .more-like { right: 98px; }
+@media (hover: none) { .like, .more-like { opacity: 1; } }
 [data-like][aria-pressed="true"] svg.i { color: var(--accent); fill: currentColor; }
 @media (prefers-reduced-motion: reduce) {
   .card:hover .frame img { transform: none; }
@@ -370,6 +379,10 @@ a.accel-badge:hover { background: var(--surface); }
 .site-patterns .chip[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .attribution { margin: 20px 0 40px; text-align: center; color: var(--mute); font-size: 14.5px; }
 .attribution a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; }
+/* More like this: the query item centred under the header, then the results. */
+.similar-head .tagline a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; }
+.similar-source { max-width: 560px; margin: 40px auto 0; }
+.similar-source.is-section { max-width: 720px; }
 .group-title { margin: 72px 0 32px; text-align: center; font-size: 28px; font-weight: 500; letter-spacing: var(--track-display); line-height: 1.15; }
 
 /* ---------- Empty ---------- */
@@ -382,7 +395,10 @@ a.accel-badge:hover { background: var(--surface); }
 /* ---------- Lightbox ---------- */
 .lightbox { position: fixed; inset: 0; z-index: 50; background: var(--scrim); display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); }
 .lightbox[hidden] { display: none; }
-.lb-bar { display: flex; align-items: center; gap: 12px; padding: 16px 20px; color: #fff; }
+.lb-bar { position: relative; display: flex; align-items: center; gap: 12px; padding: 16px 20px; color: #fff; }
+/* Download / Copy feedback, a pill under the bar's buttons. */
+.lb-status { position: absolute; top: calc(100% - 8px); right: 20px; z-index: 1; padding: 6px 14px; border-radius: var(--r-pill); background: var(--ink); color: #fff; font-size: 14.5px; white-space: nowrap; pointer-events: none; }
+.lb-status:empty { display: none; }
 .lb-title { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .lb-title b { font-weight: 500; font-size: 16px; }
 .lb-title span { color: var(--mute); font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -393,6 +409,9 @@ a.accel-badge:hover { background: var(--surface); }
 .lightbox .lb-like { margin-left: auto; flex: none; background: var(--chip-dark); color: #fff; }
 .lightbox .lb-like:hover { background: var(--chip-dark-2); }
 .lb-like + .lb-link { margin-left: 0; }
+.lightbox .lb-similar { margin-left: auto; flex: none; background: var(--chip-dark); color: #fff; }
+.lightbox .lb-similar:hover { background: var(--chip-dark-2); }
+.lb-similar + .lb-like, .lb-similar + .lb-link { margin-left: 0; }
 .lb-btn { flex: none; width: 40px; height: 40px; border-radius: var(--r-pill); border: 0; background: var(--chip-dark); color: #fff; display: grid; place-items: center; cursor: pointer; }
 .lb-btn:hover { background: var(--chip-dark-2); }
 .lb-btn:disabled { opacity: 0.35; cursor: default; background: var(--chip-dark); }
@@ -426,6 +445,9 @@ dialog .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .google-btn { margin: 0 0 16px; height: 44px; padding: 0 20px; }
 .google-btn[hidden] { display: none; }
 .auth-switch { margin: 16px 0 0; font-size: 14.5px; }
+/* "Forgot password?" sits under the password field; the lead explains forgot, reset and verify. */
+.auth-forgot { margin: -4px 0 8px; font-size: 14.5px; }
+.auth-forgot[hidden], .auth-lead[hidden], #auth-form .field[hidden], #auth-form .row [hidden], .auth-switch[hidden] { display: none; }
 
 /* API keys dialog: the new key once, then the list of keys with a revoke chip each. */
 dialog code { font: 13.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0; }
@@ -598,6 +620,9 @@ dialog p code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--
   .site-controls { margin-top: 32px; }
   .group-title { margin: 56px 0 24px; font-size: 24px; }
   .lb-bar { padding: 12px; gap: 8px; }
+  .lb-similar { padding: 0 11px; }
+  .lb-similar span { display: none; }
+  .lb-status { right: 12px; }
   dialog { padding: 24px; }
   .toolbar.is-sentence { padding-top: 36px; }
   .agent-note { margin-top: 16px; }

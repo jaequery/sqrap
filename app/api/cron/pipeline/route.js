@@ -3,6 +3,7 @@ import { judgeHealth, lastEvent, queueCounts, recordEvent } from "../../../../li
 import { embeddingsEnabled } from "../../../../lib/embeddings";
 import { retryPendingPurges } from "../../../../lib/shots";
 import { embedNew } from "../../../../pipeline/embed";
+import { embedSitesNew } from "../../../../pipeline/embed-sites";
 import { judgeEnabled, styleNew } from "../../../../pipeline/judge/index";
 import { runPipeline } from "../../../../pipeline/run";
 import { ACCELERATORS } from "../../../../lib/taxonomy";
@@ -12,7 +13,7 @@ import { syncProgram } from "../../../../pipeline/accelerators/sync";
 export const dynamic = "force-dynamic";
 // Pro plan ceiling. A run stops claiming at CLAIM_DEADLINE_MS after the request
 // started (purges, embeddings, styles and accelerators come first and can take
-// up to ~3.5 minutes), so an in-flight site (home, judge, subpages, tags:
+// up to ~4 minutes), so an in-flight site (home, judge, subpages, tags:
 // several minutes on a function's CPU) can finish before the hard limit. A site
 // cut off anyway is reset by a later run.
 export const maxDuration = 800;
@@ -21,6 +22,8 @@ export const maxDuration = 800;
 const CLAIM_DEADLINE_MS = 450 * 1000;
 const EMBED_LIMIT = 64;
 const EMBED_MS = 60 * 1000;
+const SITE_EMBED_LIMIT = 96;
+const SITE_EMBED_MS = 20 * 1000;
 const STYLE_LIMIT = 8;
 const STYLE_MS = 60 * 1000;
 // Accelerator badges: each program at most once a day, ACCEL_PROGRAM_MS each
@@ -106,6 +109,11 @@ async function cronRun(started, mode, queued) {
   const embeddings = embeddingsEnabled()
     ? await embedNew({ limit: EMBED_LIMIT, signal: AbortSignal.timeout(EMBED_MS), log: console.error }).catch((err) => ({ error: err.message }))
     : { skipped: "no AI Gateway credentials" };
+  // Site text vectors for find_designs: new sites, and sites whose text changed
+  // (a new page, styles). Text is cheap and fast, so a short box suffices.
+  const siteEmbeddings = embeddingsEnabled()
+    ? await embedSitesNew({ limit: SITE_EMBED_LIMIT, signal: AbortSignal.timeout(SITE_EMBED_MS), log: console.error }).catch((err) => ({ error: err.message }))
+    : { skipped: "no AI Gateway credentials" };
   // Styles for sites approved before styling existed, or whose style call
   // failed in their own run: a few per run, time-boxed like the embeddings.
   const styles = judgeEnabled()
@@ -118,7 +126,7 @@ async function cronRun(started, mode, queued) {
   const totals = await runPipeline({ ...RUN, ...batch, discover, mode }, { signal: AbortSignal.timeout(claimFor) });
   const judge = await judgeStatus();
   console.log(`cron pipeline (${mode}, ${queued} queued): claimed ${totals.claimed}, captured ${totals.captured}, approved ${totals.approved} in ${Math.round((Date.now() - started) / 1000)}s`);
-  return { mode, queued, discoverSkipped: !discover, ...totals, judge, purges, agentUsage, embeddings, styles, accelerators };
+  return { mode, queued, discoverSkipped: !discover, ...totals, judge, purges, agentUsage, embeddings, siteEmbeddings, styles, accelerators };
 }
 
 // The judge's health after the run. Without AI credentials the judge is off,

@@ -1192,7 +1192,9 @@ Any agent that can fetch a URL can pick a design for a project, with no API key
 Both are the browse API's public data (only public sites, never `full`/`lg`
 shots), cached on the CDN for a minute (so a removal shows within it), and
 not counted against any key. The MCP server and the Agent API below give agents
-more (image tiles, sections by type, similarity, briefs) with a key.
+more (image tiles, sections by type, similarity, briefs) with a key; with one,
+an agent can skip the catalog and send its project brief to `find_designs`
+(see Match a brief), as the `/designs.md` guide tells it.
 
 ## Agent API
 
@@ -1207,6 +1209,7 @@ needed; `lib/openapi.js`, keep it in step with the routes). The MCP server wraps
 | `GET /api/v1/screens` | Page screenshots |
 | `GET /api/v1/sections` | Page sections (`section` or `type` picks the type) |
 | `GET /api/v1/filters` | Every filter value with its count |
+| `POST /api/v1/match` | Designs matching a free-text project brief, ranked by meaning (see Match a brief) |
 | `GET /api/v1/brief` | A design brief: 5 to 8 references for a page (see Design brief) |
 | `GET /api/v1/similar?id=…` | Sections or screens of other sites that look like a section or screen (see Similarity search) |
 | `POST /api/v1/similar` | The same for an uploaded screenshot (body `image/*` or multipart field `image`, at most 2 MB; counts as 5 calls) |
@@ -1316,6 +1319,80 @@ curl -H "Authorization: Bearer $SQRAP_KEY" -H "Content-Type: image/png" --data-b
   "https://sqrap.com/api/v1/similar?kind=sections"
 ```
 
+## Match a brief
+
+`find_designs` (MCP tool, REST `POST /api/v1/match`, `agentMatch` in
+`lib/agent-api.js`) is the one call an agent makes with its project's context
+("use sqrap.com to find the best designs for this"). The JSON body (MCP
+arguments) is `brief` (required free text, at most 2,000 characters: what the
+project is, who it is for, its brand and feel, what is being built now), `kind`
+(`screens`, the default, `sections` or `sites`), optional filters `pattern`,
+`section`, `industry`, `theme`, `style`, `platform` (taxonomy values; an
+unknown one is a 400), an optional base64 `image` of the caller's current UI
+(at most 2 MB, never stored, counts as 5 calls) and `limit` (default 12, at
+most 24). An empty or oversized brief answers 400, no key 401, an over-size
+body 413, and missing AI Gateway credentials or a gateway outage 503.
+
+How it ranks:
+
+- The brief is embedded as a text query (`embedTexts`, `cohere/embed-v4.0`
+  with Cohere's `input_type` `search_query`, passed as
+  `providerOptions.cohere`). embed-v4.0 puts text and images in one space, so
+  the same vector is compared with each public site's **text vector** (`text`)
+  and with the stored **image vectors** of its home-page screens (`visual`,
+  see Similarity search); sections' own image vectors count in the per-item
+  score below. A screenshot adds `look`: its image vector against the same
+  images.
+- A site's match blends those signals with the judge's `quality` (1-10, over
+  10): text 50%, visual 30%, look 35% (only with an image) and quality 20%,
+  scaled to sum to 1 over the signals present. Similarities are min-max
+  normalised across the sites that fit the filters for that brief (a missing
+  vector counts 0), because text-to-text and text-to-image cosines live on
+  different scales. Without any vectors it falls back to quality, and `note`
+  says so.
+- Screens and sections come from the 40 best sites: an item's match is its
+  site's match (65%), its own image against the brief and screenshot (20%;
+  only sections and home-page screens have one, others count as average) and
+  whether its page pattern or section type is one the brief names (15%; with
+  no item vectors at all, the image share goes to the site). One
+  item per site first, then a second and a third when too few sites fit.
+- When fewer than 6 sites (or `limit`, if lower; for `kind: "sites"`, `limit`)
+  fit the filters, they are dropped in order (style, theme, industry,
+  section, pattern, platform); items that fit every filter always come first,
+  the others carry `relaxed`, and the response has `relaxed` and a one-line
+  `note`.
+
+The response has `items` (each with its source `domain` and `sourceUrl`,
+`match` 0..1, the raw `signals`, page pattern or section type, theme,
+palette, the site's `style` and `industry`, and agent tile or `sm` image URLs,
+never `full`/`lg`; sites carry the `page` that stands for them),
+`impliedFilters` (taxonomy values the brief names, matched by word and a short
+list of synonyms, for the agent to refine with), `rankedBy` (this call's
+weights) and `about`. Only public sites come back (opt-outs honored).
+
+**Site text vectors** live in `site_embeddings` (migration `017`, one row per
+public site, read by key and compared exactly, so no vector index), made from a short document built in SQL
+(`SITE_TEXT` in `pipeline/embed-sites.js`: name, domain, tagline, description,
+industry, styles, captured page patterns and section types) with `input_type`
+`search_document`. A row stores the md5 of its text, so a site whose text
+changes (a new page, styles) is embedded again; if the gateway refuses the new
+text, the old vector stays and the row is retried up to 3 times. Every cron run embeds up to 96
+pending sites after the image embeddings (time-boxed to 20 seconds) and first
+deletes vectors of sites no longer public; `purgeSiteShots` deletes a site's
+row when it leaves public view. Backfill with `npm run embed:sites`: without
+`--yes` it embeds 50 pending sites without storing them and prints the
+estimated cost; with `--yes` it embeds them all and can be stopped and run
+again.
+
+```sh
+npm run db:migrate                    # 017: site_embeddings
+npm run embed:sites                   # dry run with a cost estimate
+npm run embed:sites -- --yes          # everything pending (--batch 48 --limit N)
+curl -H "Authorization: Bearer $SQRAP_KEY" -H "Content-Type: application/json" \
+  -d '{"brief": "Members-only daily feed where people post links and upvote. Calm, minimal.", "kind": "screens", "limit": 8}' \
+  https://sqrap.com/api/v1/match
+```
+
 ## Design brief
 
 `design_brief` (MCP tool, REST `GET /api/v1/brief`, `agentBrief` in
@@ -1332,7 +1409,9 @@ for it (a screen matching the filters, desktop and the home page first) with tha
 palette, theme, color, section order and agent image, the site's styles and the
 judge's home-page scores; `summary` counts themes and styles and lists the
 section types at least half the pages share, in their usual order. The brief
-says it is aggregated facts, not a critique. It costs one call.
+says it is aggregated facts, not a critique. It costs one call. To match a
+free-text description of the project rather than exact filters, use
+`find_designs` (see Match a brief).
 
 ```sh
 curl -H "Authorization: Bearer $SQRAP_KEY" "https://sqrap.com/api/v1/brief?pattern=Pricing&theme=dark&style=minimal&reference=linear.app"
@@ -1348,6 +1427,7 @@ before any MCP handling) and calls the same reads directly, not over HTTP.
 
 | Tool | Does |
 | --- | --- |
+| `find_designs` | Start here: real pages, sections or sites ranked by how well they match a free-text `brief` of the project, optionally with filters and a screenshot (see Match a brief) |
 | `search_screens` | Whole pages by `q` and the taxonomy filters (`platform`, `pattern`, `section`, `industry`, `color`, `theme`, `style`, `country`) |
 | `search_sections` | Single sections by `type`, `q` and the same filters |
 | `get_site` | One site by id or domain: its pages with theme, palette and image URLs, and each page's sections in order |
@@ -1415,6 +1495,7 @@ after verifying the sqrap.com domain.
 - `app/api/likes/**`: saved designs and the Liked view's data (see Saved designs)
 - `app/api/boards/**`, `lib/boards.js`: boards and public board links (see Boards)
 - `lib/embeddings.js`, `lib/embed-model.js`, `pipeline/embed.js`, `scripts/backfill-embeddings.js`, `app/api/similar/route.js`: image embeddings, find_similar and the browse UI's More like this (see Similarity search)
+- `pipeline/embed-sites.js`, `scripts/backfill-site-embeddings.js`, `app/api/v1/match/route.js`: site text embeddings and find_designs (see Match a brief)
 - `app/api/v1/**`, `lib/agent-api.js`, `lib/agent-quota.js`, `lib/openapi.js`, `app/api/account/keys/**`: the agent API, its quota and usage counters, its OpenAPI spec and key management (see Agent API)
 - `next.config.mjs`: stamps each request with its real socket address for the admin guard and the rate limit
 - `lib/sqrap.js`: hash routing, search and filters, fetching from the API, infinite scroll, rendering and the lightbox

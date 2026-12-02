@@ -1,6 +1,6 @@
 ---
 name: sqrap
-description: Pull real-website design references from Sqrap (sqrap.com) before designing or building marketing pages, community feeds, posts, profiles, submit forms or leaderboards, or sections (hero, feed list, comments…), palettes, themes or section order. Uses MCP tools, REST with a key, or the keyless markdown catalog at sqrap.com/designs.md.
+description: Pull real-website design references from Sqrap (sqrap.com) before designing or building marketing pages, community feeds, posts, profiles, submit forms or leaderboards, or sections (hero, feed list, comments…), palettes, themes or section order. Call find_designs first with the project's context as a free-text brief; also MCP search tools, REST with a key, or the keyless markdown catalog at sqrap.com/designs.md.
 ---
 
 # Sqrap design references
@@ -34,22 +34,32 @@ Zero counts mean references are not captured yet; never invent them.
 
 ## How
 
-**With the MCP server** (tools named `design_brief`, `search_screens`,
-`search_sections`, `get_site`, `find_similar`, `list_filters`):
+**With the MCP server** (tools named `find_designs`, `design_brief`,
+`search_screens`, `search_sections`, `get_site`, `find_similar`, `list_filters`):
 
-1. `list_filters` once if you are unsure of a filter value (page patterns,
+1. **Call `find_designs` first, with the project's context, instead of
+   browsing.** Write the brief from what you know about the project (README,
+   package.json, the page you are building, the user's words): what it is, who
+   it is for, its brand and feel, and what you are building now. For example
+   `{ "brief": "Pricing page for Tracewell, an observability tool for small dev teams. Audience: startup engineers. Feel: dark, dense, technical, trustworthy. Building the pricing page with three tiers and an FAQ." }`.
+   Add `"kind": "sections"` for one section (with `"section": "Pricing table"`)
+   or `"kind": "sites"` for whole sites; add filters only when the user asked
+   for them. With a screenshot of the current UI as base64 `image` (at most
+   2 MB, 5 calls, not stored) it also ranks by look. Results carry a `match`
+   score and `impliedFilters`: pass those as filters to refine.
+2. `list_filters` once if you are unsure of a filter value (page patterns,
    section types, industries, colors, themes, styles, countries).
-2. `design_brief` to start a page: `{ "pattern": "Pricing", "industry": "SaaS", "theme": "dark", "style": "minimal" }`,
+3. `design_brief` for exact filters: `{ "pattern": "Pricing", "industry": "SaaS", "theme": "dark", "style": "minimal" }`,
    optionally with a `reference` domain to rank by look (`"reference": "linear.app"`).
    It returns 5 to 8 references with palette, section order and the judge's
    home-page scores, plus the section order they share. These are facts about
    the references, not advice.
-3. `search_screens` for whole pages, e.g. `{ "pattern": "Pricing", "industry": "SaaS", "theme": "dark", "style": "editorial" }`,
+4. `search_screens` for whole pages, e.g. `{ "pattern": "Pricing", "industry": "SaaS", "theme": "dark", "style": "editorial" }`,
    or `search_sections` for one section type, e.g. `{ "type": "Hero", "q": "AI" }`.
    Add `"include_images": true` to see up to four results inline (512px wide).
-4. `get_site` with a domain from the results (`{ "site": "stripe.com", "platform": "desktop" }`)
+5. `get_site` with a domain from the results (`{ "site": "stripe.com", "platform": "desktop" }`)
    for its other pages and each page's section order.
-5. `find_similar` with a result's `id` for more designs that look like it
+6. `find_similar` with a result's `id` for more designs that look like it
    (`{ "id": "<section id>", "limit": 6 }`), or with a screenshot as base64
    `image` (at most 2 MB, counts as 5 calls; it is not stored).
 
@@ -60,6 +70,9 @@ site's copy, logo or brand.
 **Without MCP**, call the REST API with a key from https://sqrap.com/#/keys:
 
 ```sh
+curl -H "Authorization: Bearer $SQRAP_API_KEY" -H "Content-Type: application/json" \
+  -d '{"brief": "Pricing page for a dev-tools startup; dark, dense, technical", "limit": 6}' \
+  "https://sqrap.com/api/v1/match"
 curl -H "Authorization: Bearer $SQRAP_API_KEY" \
   "https://sqrap.com/api/v1/screens?pattern=Pricing&theme=dark&limit=5"
 curl -H "Authorization: Bearer $SQRAP_API_KEY" \

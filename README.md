@@ -1069,7 +1069,44 @@ page on one platform), Pinterest-style, and find them all at `#/liked`.
   (`{ siteId, pageId?, platform?, liked }`, JSON only) and `GET /api/likes/items`
   (the saved sites and pages for the Liked view). At most 500 saves per account.
 
-Not built yet: email verification, password reset and named collections (boards).
+### Boards
+
+Boards are named collections of saved designs ("Pricing pages", "Client X
+moodboard"), free and as many as anyone needs.
+
+- A board button sits next to every heart (site and page cards, a site's header,
+  the lightbox). It opens a menu of the account's boards, with a check on those
+  that hold the design, and "New board…", which creates a board with the design
+  already on it. Signed out it opens `#/signin`.
+- Boards and Liked are separate: adding to a board does not like the design, and
+  un-liking does not take it off a board. Liked stays the list of every save.
+- `#/boards` (the "Boards" top-bar link and account-menu item) lists the
+  account's boards, last changed first, with a cover (the newest design on it)
+  and a count, and creates new ones. `#/board/<id>` is one of them: rename,
+  make public or private, copy the public link, delete (after a confirm) and
+  remove designs.
+- A public board has a link `#/b/<share id>` that anyone can open, signed in or
+  not. It shows the board's name, the owner's display name only when they set
+  one (never the email), and its designs, each with its source domain link.
+  Making the board private again makes the link fall back to the browse view.
+  The share id is 16 random URL-safe characters, separate from the board id.
+- A board that is not yours, private, deleted or unknown falls back to the
+  browse view at `#/board/<id>` and `#/b/<share id>`, and its API routes answer
+  the same 404, so nobody learns whether a private board exists.
+- Like saves, items of sites that stop being public (not approved, or opted
+  out) are hidden on every board view, not deleted.
+- Tables `boards` and `board_items` (migration `015`). Items use the same
+  `site:<site id>` / `page:<page id>:<platform>` targets as `likes`.
+- Routes (JSON bodies only; mutations also need an `Origin` matching the host):
+  `GET /api/boards` (the account's boards; `?target=` adds `has` per board),
+  `POST /api/boards` (`{ name }`), `GET /api/boards/<id>` (owner only),
+  `PATCH /api/boards/<id>` (`{ name?, isPublic? }`), `DELETE /api/boards/<id>`
+  (`{}`), `POST /api/boards/<id>/items` (`{ siteId, pageId?, platform?, add }`)
+  and `GET /api/boards/shared/<share id>` (anyone, only while public).
+- Limits, against abuse rather than to sell an upgrade: 200 boards per account,
+  1,000 designs per board, names of 1 to 60 characters.
+
+Not built yet: email verification and password reset.
 
 ## Design catalog for agents (no key)
 
@@ -1298,6 +1335,7 @@ after verifying the sqrap.com domain.
 - `app/designs.md/route.js`, `app/designs/[ref]/route.js`, `lib/agent-catalog.js`, `lib/claim.js`: the keyless markdown design catalog for agents and Sqrap's claim (see Design catalog for agents)
 - `app/api/auth/**`, `lib/auth.js`: accounts (see Accounts) and API keys
 - `app/api/likes/**`: saved designs and the Liked view's data (see Saved designs)
+- `app/api/boards/**`, `lib/boards.js`: boards and public board links (see Boards)
 - `lib/embeddings.js`, `pipeline/embed.js`, `scripts/backfill-embeddings.js`: image embeddings and find_similar (see Similarity search)
 - `app/api/v1/**`, `lib/agent-api.js`, `lib/agent-quota.js`, `lib/openapi.js`, `app/api/account/keys/**`: the agent API, its quota and usage counters, its OpenAPI spec and key management (see Agent API)
 - `next.config.mjs`: stamps each request with its real socket address for the admin guard and the rate limit
@@ -1307,7 +1345,8 @@ after verifying the sqrap.com domain.
 
 State lives in the hash, so every view can be shared:
 `#/apps` (sites), `#/screens`, `#/sections`, `#/app/<id>` (one site), `#/liked`
-(the signed-in account's saved sites and pages), `#/keys` (the API keys dialog,
+(the signed-in account's saved sites and pages), `#/boards` and `#/board/<id>`
+(the account's boards), `#/b/<share id>` (a public board), `#/keys` (the API keys dialog,
 after signing in), plus
 `?q=&platform=&pattern=&section=&industry=&color=&theme=&style=&country=`. `platform`
 is `desktop` or `mobile`, `color` a color bucket, `theme` `light` or `dark`,

@@ -113,11 +113,12 @@ Chevrons and clear buttons are 14px in `--mute`.
   (`.wordmark`). The wordmark is plain type, with no outline or pill around it.
 - **Right** (`.topbar-end`): the search field, then an "About" text link
   (`.top-link`) that opens the About dialog, then a "Liked" `.top-link` to
-  `#/liked` (`--ink` while that view is open, `aria-current="page"`).
-- Signed out, a "Sign in" `.top-link` follows Liked. Signed in, a 32px round
+  `#/liked` and a "Boards" one to `#/boards` (`--ink` while that view is open,
+  `aria-current="page"`).
+- Signed out, a "Sign in" `.top-link` follows Boards. Signed in, a 32px round
   avatar (`.avatar`, the initial on `--chip`, `--surface-2` on hover or while
   open) opens the account menu: a `.menu` right-aligned under it with the email
-  as a `--faint` group label, then "Liked", "API keys" and "Sign out".
+  as a `--faint` group label, then "Liked", "Boards", "API keys" and "Sign out".
 - No border, no fill, no shadow.
 
 ### Search (`.search`)
@@ -230,6 +231,26 @@ Site, page and section cards share one shape: a **frame** and a **caption**.
   hover or focus and stays visible once saved and on touch screens. Saved
   (`aria-pressed="true"`), the heart icon fills with `--accent`; the button
   itself never does. Section cards have none.
+- **Add to board** (`.board-btn`): the same 36px round button, left of the
+  heart (54px from the right edge), with a square-plus icon. It shows like the
+  heart and opens the board menu (`.menu.board-menu`, fixed under the button,
+  above the lightbox): a `--faint` "Add to board" label, the boards with an
+  `--accent` check on those holding the design (the count otherwise), then "New
+  board…", which turns into a `--chip` pill input and a small `--ink` pill
+  button. While the menu is open the button's icon is `--accent`.
+
+### Boards (`#/boards`, `#/board/<id>`, `#/b/<share id>`)
+- `#/boards`: the `.site-head` headline "Boards", an inline form (`.inline-form`:
+  a `--chip` pill input and an `--ink` pill button) to create one, then the
+  board cards in the sites grid: the cover in a card frame (the board icon in
+  `--faint` on `--chip` when empty) and a caption with the name and count.
+- `#/board/<id>`: "← All boards", the name as display type, a `--mute` line
+  with the counts and whether it is public, then outlined chips (Rename, Make
+  public/private, Copy link, Delete). Rename and the delete confirm open as an
+  `.inline-form` under them. Each card gets a 36px round remove button
+  (`.board-remove`, an ✕) in its frame's top-left corner.
+- `#/b/<share id>`: the same header without the chips, the browse cards, each
+  with its source domain link.
 
 ### Site page (`#/app/<id>`)
 - **Back link** (`.back`): "← All sites", 14.5px `--mute` text, top-left under
@@ -255,7 +276,8 @@ Site, page and section cards share one shape: a **frame** and a **caption**.
 A full-screen `--scrim` with Esc / ← / → and a focus trap; focus returns to the
 card that opened it. The bar: the site name at 500 over a `--mute` caption
 (type · path · platform · "2 of 9", one line with ellipsis), then, for a page,
-a "Save" `.chip` (`.lb-like`, the heart `--accent` once saved) and the domain as a
+a "Save" `.chip` (`.lb-like`, the heart `--accent` once saved), a "Board" `.chip`
+(`.lb-board`, opens the board menu) and the domain as a
 `.chip` link, both on `--chip-dark` with white text, and a round 40px close button.
 The round prev / next buttons share the `--chip-dark` fill (`--chip-dark-2` on
 hover). The shot sits in a white `--r-lg` frame and scrolls inside it.

@@ -10,7 +10,8 @@
 -- failed attempt keeps a row with a NULL embedding, its error and how often it
 -- failed. Rows go with their site, and are deleted when the site leaves public
 -- view (purgeSiteShots in lib/shots.js). Expand-only: code from before this
--- migration never reads the table.
+-- migration never reads the table. No vector index: find_designs reads each
+-- site's row by key and compares it exactly (a few thousand sites).
 CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE IF NOT EXISTS site_embeddings (
@@ -22,5 +23,3 @@ CREATE TABLE IF NOT EXISTS site_embeddings (
   last_error TEXT,
   created_at TEXT NOT NULL
 );
-
-CREATE INDEX IF NOT EXISTS site_embeddings_vector ON site_embeddings USING hnsw (embedding vector_cosine_ops);

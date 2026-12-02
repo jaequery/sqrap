@@ -1339,9 +1339,10 @@ How it ranks:
   with Cohere's `input_type` `search_query`, passed as
   `providerOptions.cohere`). embed-v4.0 puts text and images in one space, so
   the same vector is compared with each public site's **text vector** (`text`)
-  and with the stored **image vectors** of its home-page screens and sections
-  (`visual`, see Similarity search). A screenshot adds `look`: its image
-  vector against the same images.
+  and with the stored **image vectors** of its home-page screens (`visual`,
+  see Similarity search); sections' own image vectors count in the per-item
+  score below. A screenshot adds `look`: its image vector against the same
+  images.
 - A site's match blends those signals with the judge's `quality` (1-10, over
   10): text 50%, visual 30%, look 35% (only with an image) and quality 20%,
   scaled to sum to 1 over the signals present. Similarities are min-max
@@ -1352,7 +1353,8 @@ How it ranks:
 - Screens and sections come from the 40 best sites: an item's match is its
   site's match (65%), its own image against the brief and screenshot (20%;
   only sections and home-page screens have one, others count as average) and
-  whether its page pattern or section type is one the brief names (15%). One
+  whether its page pattern or section type is one the brief names (15%; with
+  no item vectors at all, the image share goes to the site). One
   item per site first, then a second and a third when too few sites fit.
 - When fewer than 6 sites (or `limit`, if lower; for `kind: "sites"`, `limit`)
   fit the filters, they are dropped in order (style, theme, industry,
@@ -1369,11 +1371,12 @@ list of synonyms, for the agent to refine with), `rankedBy` (this call's
 weights) and `about`. Only public sites come back (opt-outs honored).
 
 **Site text vectors** live in `site_embeddings` (migration `017`, one row per
-public site, HNSW cosine index), made from a short document built in SQL
+public site, read by key and compared exactly, so no vector index), made from a short document built in SQL
 (`SITE_TEXT` in `pipeline/embed-sites.js`: name, domain, tagline, description,
 industry, styles, captured page patterns and section types) with `input_type`
 `search_document`. A row stores the md5 of its text, so a site whose text
-changes (a new page, styles) is embedded again. Every cron run embeds up to 96
+changes (a new page, styles) is embedded again; if the gateway refuses the new
+text, the old vector stays and the row is retried up to 3 times. Every cron run embeds up to 96
 pending sites after the image embeddings (time-boxed to 20 seconds) and first
 deletes vectors of sites no longer public; `purgeSiteShots` deletes a site's
 row when it leaves public view. Backfill with `npm run embed:sites`: without

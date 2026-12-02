@@ -34,15 +34,17 @@ if (!values.yes) {
   }
   const r = await embedSites(rows, { dryRun: true, log: console.log });
   const each = r.embedded ? r.cost / r.embedded : 0;
-  console.log(`dry run: embedded ${r.embedded} of ${rows.length} sites (not stored), ${r.failed} failed, cost $${r.cost.toFixed(4)}`);
+  console.log(`dry run: embedded ${r.embedded} of ${rows.length} sites (not stored), ${r.failed} failed, ${r.skipped} skipped, cost $${r.cost.toFixed(4)}`);
   console.log(`estimated total for ${pending} pending sites: $${(each * pending).toFixed(4)} ($${each.toFixed(6)} each)`);
   console.log("Run again with --yes to embed them all.");
-  process.exit(r.failed && !r.embedded ? 1 : 0);
+  process.exit((r.failed || r.skipped) && !r.embedded ? 1 : 0);
 }
 
 const swept = await sweepStaleSites();
 if (swept) console.log(`removed ${swept} vectors of sites no longer public`);
 const failed = new Set();
+let refused = 0;
+let skipped = 0;
 let left = limit;
 let done = 0;
 let embedded = 0;
@@ -52,11 +54,13 @@ while (left > 0) {
   if (!rows.length) break;
   const r = await embedSites(rows, { log: console.error });
   r.failedIds.forEach((id) => failed.add(id));
+  refused += r.failed;
+  skipped += r.skipped;
   embedded += r.embedded;
   cost += r.cost;
   done += rows.length;
   left -= rows.length;
-  console.log(`  sites: ${done}/${pending} done, ${embedded} embedded, ${failed.size} failed, $${cost.toFixed(4)} so far`);
+  console.log(`  sites: ${done}/${pending} done, ${embedded} embedded, ${refused} failed, ${skipped} skipped, $${cost.toFixed(4)} so far`);
 }
-console.log(`done: $${cost.toFixed(4)}${failed.size ? `, ${failed.size} failed (retried on the next run, up to 3 attempts)` : ""}`);
+console.log(`done: $${cost.toFixed(4)}${refused ? `, ${refused} refused (retried on later runs, up to 3 attempts)` : ""}${skipped ? `, ${skipped} skipped (timeout or outage; run again)` : ""}`);
 if (failed.size) process.exitCode = 1;

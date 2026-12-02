@@ -27,8 +27,10 @@ export const SITE_TEXT = `concat_ws(E'\\n',
   'Style: ' || nullif(array_to_string(s.style, ', '), ''),
   'Pages: ' || (SELECT string_agg(DISTINCT p.pattern, ', ' ORDER BY p.pattern) FROM pages p
     WHERE p.site_id = s.id AND p.pattern IS NOT NULL AND EXISTS (SELECT 1 FROM screens sc WHERE sc.page_id = p.id)),
-  'Sections: ' || (SELECT string_agg(DISTINCT x.type, ', ' ORDER BY x.type) FROM sections x
-    WHERE x.site_id = s.id AND x.type IS NOT NULL AND x.type <> 'Other'))`;
+  'Sections: ' || (SELECT string_agg(DISTINCT x.type, ', ' ORDER BY x.type) FROM screens sc JOIN sections x ON x.screen_id = sc.id
+    WHERE sc.site_id = s.id AND x.type IS NOT NULL AND x.type <> 'Other'))`;
+// (Sections are reached through screens: screens(site_id) and
+// sections(screen_id) are indexed, sections(site_id) is not.)
 
 const FROM = `sites s CROSS JOIN LATERAL (SELECT ${SITE_TEXT} AS text) t
   LEFT JOIN site_embeddings se ON se.site_id = s.id`;
@@ -38,7 +40,7 @@ function pendingWhere(params) {
   params.skip ??= [];
   return `${publicSites(params)} AND NOT (s.id = ANY(@skip))
     AND (se.site_id IS NULL OR se.model <> @model OR se.text_hash <> md5(t.text)
-      OR (se.embedding IS NULL AND se.attempts < @maxAttempts))`;
+      OR (se.last_error IS NOT NULL AND se.attempts < @maxAttempts))`;
 }
 
 // How many public sites need a (new) text vector.
@@ -56,8 +58,10 @@ export function pendingSites(n, skip = []) {
 }
 
 // Stores a vector, or with `error` one more failed attempt (counted from 1
-// again when the text changed). Only while the site is public: a site that
-// left view meanwhile has had its row purged.
+// again when the text changed). A failure keeps the vector of the site's
+// earlier text, so find_designs still has it; the row stays pending while it
+// has an error and fewer than MAX_ATTEMPTS. Only while the site is public: a
+// site that left view meanwhile has had its row purged.
 function save(r, { vector = null, error = null }) {
   const params = { id: r.id, model: EMBED_MODEL, hash: r.hash, vec: vector && vectorText(vector), error, now: new Date().toISOString() };
   return run(`
@@ -65,7 +69,7 @@ function save(r, { vector = null, error = null }) {
     SELECT s.id, @model, @hash, @vec::vector, CASE WHEN @error::text IS NULL THEN 0 ELSE 1 END, @error, @now
     FROM sites s WHERE s.id = @id AND ${publicSites(params)}
     ON CONFLICT (site_id) DO UPDATE SET model = excluded.model, text_hash = excluded.text_hash,
-      embedding = excluded.embedding,
+      embedding = coalesce(excluded.embedding, site_embeddings.embedding),
       attempts = CASE WHEN excluded.embedding IS NOT NULL THEN 0
         WHEN site_embeddings.text_hash = excluded.text_hash THEN site_embeddings.attempts + 1 ELSE 1 END,
       last_error = excluded.last_error, created_at = excluded.created_at`, params);
@@ -75,15 +79,16 @@ const refused = (err) => err.status >= 400 && err.status < 500 && err.status !==
 const outOfTime = (err, signal) => signal?.aborted || err.name === "AbortError" || err.name === "TimeoutError";
 
 // Embeds `rows` (from pendingSites) in gateway calls of SITE_BATCH. Returns
-// { embedded, failed, cost, failedIds }. With dryRun nothing is written. Only a
-// text the gateway refuses counts as a failed attempt; a timeout, a rate limit
-// or an outage leaves the site for the next run.
+// { embedded, failed, skipped, cost, failedIds }: `failed` texts the gateway
+// refused (a failed attempt), `skipped` ones a timeout, rate limit or outage
+// left for the next run; `failedIds` has both. With dryRun nothing is written.
 export async function embedSites(rows, { dryRun = false, signal, log = () => {} } = {}) {
-  const out = { embedded: 0, failed: 0, cost: 0, failedIds: [] };
-  const skip = (r, message) => {
-    out.failed++;
+  const out = { embedded: 0, failed: 0, skipped: 0, cost: 0, failedIds: [] };
+  const skip = (r, message, refusedText = false) => {
+    if (refusedText) out.failed++;
+    else out.skipped++;
     out.failedIds.push(r.id);
-    log(`  site ${r.id} failed: ${message}`);
+    log(`  site ${r.id} ${refusedText ? "failed" : "skipped"}: ${message}`);
   };
   const embed = async (batch) => {
     const res = await embedTexts(batch.map((r) => r.text), { signal, inputType: "search_document" });
@@ -106,7 +111,7 @@ export async function embedSites(rows, { dryRun = false, signal, log = () => {} 
           await embed([r]);
         } catch (e) {
           if (outOfTime(e, signal)) { skip(r, "timed out"); break; }
-          skip(r, e.message);
+          skip(r, e.message, refused(e));
           if (refused(e) && !dryRun) await save(r, { error: String(e.message).slice(0, 500) }).catch((x) => log(`  could not record the failure: ${x.message}`));
         }
       }
@@ -124,7 +129,7 @@ export function sweepStaleSites() {
 
 // The cron step: up to `limit` sites, newest approvals first, stopping at `signal`.
 export async function embedSitesNew({ limit = 96, signal, log } = {}) {
-  const totals = { embedded: 0, failed: 0, cost: 0, swept: await sweepStaleSites() };
+  const totals = { embedded: 0, failed: 0, skipped: 0, cost: 0, swept: await sweepStaleSites() };
   const failed = new Set();
   let left = limit;
   while (left > 0 && !signal?.aborted) {
@@ -133,6 +138,7 @@ export async function embedSitesNew({ limit = 96, signal, log } = {}) {
     const r = await embedSites(rows, { signal, log });
     totals.embedded += r.embedded;
     totals.failed += r.failed;
+    totals.skipped += r.skipped;
     totals.cost += r.cost;
     r.failedIds.forEach((id) => failed.add(id));
     left -= rows.length;

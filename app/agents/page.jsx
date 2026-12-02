@@ -30,6 +30,11 @@ a meditation app for busy parents, calm and friendly, light theme.
 Explain why, and link the site it comes from.`;
 
 const CURL = `curl -H "Authorization: Bearer YOUR_SQRAP_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"brief": "Pricing page for a dev-tools startup, dark and dense"}' \\
+  "${SITE}/api/v1/match"
+
+curl -H "Authorization: Bearer YOUR_SQRAP_KEY" \\
   "${SITE}/api/v1/sections?type=Pricing%20table&limit=5"`;
 
 // How to point an AI coding agent at Sqrap: the MCP server, the skill, the
@@ -59,7 +64,7 @@ export default function Agents() {
           <CodeBlock label="Prompt">{ASK}</CodeBlock>
 
           <h2>For more, connect the MCP server</h2>
-          <p>With a free API key your agent also gets full-page image tiles, sections by type, “more like this” by look and a one-call design brief.</p>
+          <p>With a free API key your agent can send its project's context in one call and get the best-matching real pages back, plus full-page image tiles, sections by type, “more like this” by look and a one-call design brief.</p>
 
           <h2>1. Create an API key</h2>
           <p>Sign in and open <a href="/#/keys">API keys</a> to create one. The MCP server and the API both take it as <code>Authorization: Bearer &lt;key&gt;</code>. Keep it private; each key has a daily call limit.</p>
@@ -76,7 +81,7 @@ export default function Agents() {
           <CodeBlock label=".vscode/mcp.json">{VSCODE}</CodeBlock>
 
           <h2>3. Ask for references</h2>
-          <p>The server has six tools: <b>design_brief</b> (five to eight references for the page you are building, with their palettes, section order and the judge's scores), <b>search_screens</b> (whole pages, filtered by page pattern, industry, color, theme, style such as minimal or editorial, and more), <b>search_sections</b> (single sections by type), <b>get_site</b> (one site's pages, each with its sections in order), <b>find_similar</b> (more designs that look like a result, or like a screenshot you send) and <b>list_filters</b> (every filter value). Results carry image URLs; set <code>include_images</code> to get up to four small images inline. Try “Find three dark pricing pages on Sqrap and build ours in that spirit”.</p>
+          <p>The server has seven tools. Start with <b>find_designs</b>: your agent describes the project in its own words (what it is, who it is for, its brand and feel, and what it is building now) and gets real pages, sections or sites ranked by how well they match, with a match score and the filters the brief implies. Then <b>design_brief</b> (five to eight references for the page you are building, with their palettes, section order and the judge's scores), <b>search_screens</b> (whole pages, filtered by page pattern, industry, color, theme, style such as minimal or editorial, and more), <b>search_sections</b> (single sections by type), <b>get_site</b> (one site's pages, each with its sections in order), <b>find_similar</b> (more designs that look like a result, or like a screenshot you send) and <b>list_filters</b> (every filter value). Results carry image URLs; set <code>include_images</code> to get up to four small images inline. Try “Use Sqrap to find the best designs for this project, then build our pricing page in that spirit”.</p>
           <p>For Claude Code there is also a <a href="https://github.com/jaequery/sqrap/blob/main/skills/sqrap/SKILL.md">Sqrap skill</a> that tells the agent when to reach for Sqrap. Install it for all your projects with:</p>
           <CodeBlock label="Terminal">{SKILL}</CodeBlock>
 

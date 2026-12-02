@@ -21,8 +21,10 @@ ${AGENT_CLAIM} Browse it at ${o}/. Agents read the whole catalog as markdown wit
 
 For community-app briefs, use industry=Community%20%26%20Social and pattern=Feed (member posts/links), Post (a member thread, not an editorial Article), Profile, Submit or Leaderboard. Section types include Feed list (with vote/rank controls) and Comments. Start at ${o}/designs.md?industry=Community%20%26%20Social&pattern=Feed; zero counts mean no captured references yet.
 
+Start with one call: send your project's context (what it is, who it is for, its brand and feel, and what you are building now) as a free-text brief to the MCP tool find_designs or POST ${o}/api/v1/match ({"brief": "…"}). It returns the best-matching real pages, sections or sites, ranked by meaning, with the filters the brief implies.
+
 - [Use Sqrap with your agent](${o}/agents): setup for Claude Code, Cursor and VS Code, and a Claude Code skill
-- [MCP server](${o}/mcp): Streamable HTTP, \`Authorization: Bearer <key>\`; tools design_brief, search_screens, search_sections, get_site, find_similar, list_filters
+- [MCP server](${o}/mcp): Streamable HTTP, \`Authorization: Bearer <key>\`; tools find_designs, design_brief, search_screens, search_sections, get_site, find_similar, list_filters
 - [OpenAPI spec](${o}/api/v1/openapi.json): the REST API at ${o}/api/v1
 - [Terms for agents and API use](${o}/terms): credit the source site, do not train on the images, keys can be revoked
 `;

@@ -328,7 +328,8 @@ a.accel-badge:hover { background: var(--surface); }
 .card:hover .like, .card:focus-within .like, .like[aria-pressed="true"],
 .card:hover .more-like, .card:focus-within .more-like { opacity: 1; }
 .like:hover, .more-like:hover { background: var(--surface); }
-.like + .more-like { right: 54px; }
+.like ~ .more-like { right: 54px; }
+.board-btn ~ .more-like { right: 98px; }
 @media (hover: none) { .like, .more-like { opacity: 1; } }
 [data-like][aria-pressed="true"] svg.i { color: var(--accent); fill: currentColor; }
 @media (prefers-reduced-motion: reduce) {
@@ -640,3 +641,63 @@ dialog p code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--
   }
   .sentence .menu button { height: 44px; }
 }
+
+/* ---------- Boards ---------- */
+/* "Add to board" over a card's frame, left of the heart; shown like the heart. */
+.board-btn {
+  position: absolute; top: 10px; right: 54px; z-index: 1;
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--bg); color: var(--ink); cursor: pointer;
+  opacity: 0; transition: opacity 0.2s ease, background-color 0.2s ease;
+}
+.card:hover .board-btn, .card:focus-within .board-btn, .board-btn[aria-expanded="true"] { opacity: 1; }
+.board-btn:hover { background: var(--surface); }
+@media (hover: none) { .board-btn { opacity: 1; } }
+[data-board-for][aria-expanded="true"] svg.i { color: var(--accent); }
+.lightbox .lb-board { flex: none; background: var(--chip-dark); color: #fff; }
+.lightbox .lb-board:hover { background: var(--chip-dark-2); }
+.lb-board + .lb-link { margin-left: 0; }
+/* On #/board/<id>: remove from the board, top left of the frame. */
+.board-remove {
+  position: absolute; top: 10px; left: 10px; z-index: 1;
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--bg); color: var(--ink); cursor: pointer;
+}
+.board-remove:hover { background: var(--surface); }
+.board-remove svg.i { width: 16px; height: 16px; }
+
+/* The menu itself: a .menu placed by script under its button, above the lightbox. */
+.menu.board-menu { position: fixed; top: 0; left: 0; z-index: 60; width: 280px; max-height: min(440px, 80vh); }
+.menu.board-menu[hidden] { display: none; }
+.board-menu-list { display: flex; flex-direction: column; overflow-y: auto; min-height: 0; }
+.board-menu .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.board-menu-new { display: flex; gap: 6px; padding: 4px 2px 2px; }
+.board-menu-new input {
+  flex: 1; min-width: 0; height: 36px; padding: 0 14px; border: 0; border-radius: var(--r-pill);
+  background: var(--chip); font: 14.5px var(--font); letter-spacing: var(--track); color: var(--ink);
+}
+.board-menu-new input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.board-menu-new .btn-primary { width: auto; height: 36px; margin: 0; padding: 0 14px; border-radius: var(--r-pill); font-size: 14.5px; }
+.board-menu-status { margin: 0; padding: 0 10px; color: var(--ink-2); font-size: 13px; }
+.board-menu-status:empty { display: none; }
+.board-menu-status:not(:empty) { padding: 6px 10px 2px; }
+
+/* #/boards: a cover per board (its newest public design), or the board icon on --chip. */
+.board-card .frame.is-empty { display: grid; place-items: center; background: var(--chip); color: var(--faint); }
+.board-card .frame.is-empty svg.i { width: 32px; height: 32px; }
+.board-new { display: flex; justify-content: center; margin: 32px auto 48px; max-width: 560px; }
+/* Inline forms (new board, rename, delete confirm): a --chip pill input and pill buttons. */
+.inline-form { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 20px; width: 100%; }
+.inline-form input {
+  flex: 1 1 240px; min-width: 0; max-width: 360px; height: 40px; padding: 0 18px; border: 0; border-radius: var(--r-pill);
+  background: var(--chip); font: 15px var(--font); letter-spacing: var(--track); color: var(--ink);
+}
+.inline-form input::placeholder { color: var(--mute); }
+.inline-form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.inline-form .btn-primary { width: auto; height: 40px; margin: 0; padding: 0 20px; border-radius: var(--r-pill); font-size: 15px; }
+.inline-form .chip { height: 40px; padding: 0 18px; }
+.inline-form p { flex-basis: 100%; margin: 0; color: var(--ink-2); }
+.inline-form .form-status { color: var(--ink-2); font-size: 14px; }
+.inline-form .form-status:empty, .board-status:empty { display: none; }
+.board-status { margin: 12px 0 0; color: var(--ink-2); font-size: 14px; }
+.board-link { margin: 16px 0 0; overflow-wrap: anywhere; }

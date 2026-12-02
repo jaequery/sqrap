@@ -10,7 +10,7 @@ Sqrap is a public design-inspiration library, in the spirit of Mobbin but with
 its own name, branding and content. Visitors browse apps and screens, search,
 and filter by platform, UI pattern and industry. Accounts (email/password and Google, see README "Accounts") exist, but
 browsing stays open. Signed-in users can save sites and pages to their Liked view
-(`#/liked`, README "Saved designs"). Anyone can open "More like this" on a section or
+(`#/liked`, README "Saved designs") and collect them in named boards with optional public links (`#/boards`, README "Boards"). Anyone can open "More like this" on a section or
 home-page screen (`#/similar/<id>`, README "Similarity search"). Signed-in users can
 create API keys for the agent API (README "Agent API"). Agents without a key read the
 markdown design catalog at `/designs.md` (README "Design catalog for agents").

@@ -35,6 +35,7 @@ export default function Page() {
           </div>
           <button className="top-link" id="about-btn" type="button">About</button>
           <a className="top-link" id="liked-link" href="#/liked">Liked</a>
+          <a className="top-link" id="boards-link" href="#/boards">Boards</a>
           <div className="account" id="account"></div>
         </div>
       </header>
@@ -49,6 +50,9 @@ export default function Page() {
         <div className="toolbar" id="toolbar"></div>
         <section className="view" id="view" aria-live="polite"></section>
       </main>
+
+      {/* The "Add to board" menu (lib/sqrap.js toggleBoardMenu), placed under whichever board button opened it. */}
+      <div className="menu board-menu" id="board-menu" role="menu" aria-label="Add to board" hidden></div>
 
       <div className="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Screenshot viewer"></div>
 

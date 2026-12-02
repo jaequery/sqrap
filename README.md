@@ -807,6 +807,7 @@ says so. Browsers without image clipboard support show no Copy button.
 | `GET /api/sites/<id>` | one site with its pages, screens and sections (404 unless public) |
 | `GET /api/screens?…same filters…&cursor&limit=36` | page screenshots |
 | `GET /api/sections?type&…same filters…&cursor&limit=36` | section crops |
+| `GET /api/similar?id&kind&type&platform&limit=24` | "More like this": sections or screens of other public sites that look like the section or home-page screen `id` (see Similarity search) |
 | `GET /api/suggest?q` | up to 8 suggestions for the search box: page patterns, section types, industries, then sites |
 | `GET /shots/<siteId>/<file>.webp` | a captured image of a public site, cached as immutable (any site for the admin, uncached) |
 
@@ -1200,6 +1201,26 @@ stopped and run again. When a site leaves public view, `purgeSiteShots` deletes
 its embeddings. `AI_GATEWAY_BASE_URL` points the client at another
 OpenAI-compatible `/embeddings` endpoint, such as a local stub.
 
+### More like this (browse UI, no key)
+
+Visitors use the same search without a key. Section and screen cards, and the
+lightbox, carry a "More like this" button when the item has an embedding (the
+browse shapes have `similar: true`; only sections and home-page screens are
+embedded). It opens `#/similar/<id>`: the item on top with its source domain,
+then the most similar ones from other sites, each opening in the lightbox. An
+unknown, non-public or not-yet-embedded id falls back to the browse view.
+
+`GET /api/similar?id=<section or screen id>` backs it. It reuses the item's
+stored vector (`nearestToId` in `lib/embeddings.js`, shared with
+`find_similar`), so it makes no embedding call and charges no quota; there is
+no upload mode (that stays on `/api/v1/similar`). It answers
+`{ data: { kind, source, items, total, next: null } }` in the browse card
+shapes, `source` being the query item; `kind`, `type` and `platform` narrow it
+as in `find_similar`, and `limit` defaults to 24 (at most 48). It answers 404
+for an unknown, non-public or not-embedded id and 400 for an unknown filter
+value, allows 60 requests a minute per client address (`x-sqrap-peer`, as the
+auth routes), and is cached for 5 minutes (`s-maxage=300`).
+
 ```sh
 npm run db:migrate                    # 009: pgvector and the embeddings table
 npm run embed:backfill                # dry run: 50 sections, estimated total cost
@@ -1306,7 +1327,7 @@ after verifying the sqrap.com domain.
 - `app/designs.md/route.js`, `app/designs/[ref]/route.js`, `lib/agent-catalog.js`, `lib/claim.js`: the keyless markdown design catalog for agents and Sqrap's claim (see Design catalog for agents)
 - `app/api/auth/**`, `lib/auth.js`: accounts (see Accounts) and API keys
 - `app/api/likes/**`: saved designs and the Liked view's data (see Saved designs)
-- `lib/embeddings.js`, `pipeline/embed.js`, `scripts/backfill-embeddings.js`: image embeddings and find_similar (see Similarity search)
+- `lib/embeddings.js`, `lib/embed-model.js`, `pipeline/embed.js`, `scripts/backfill-embeddings.js`, `app/api/similar/route.js`: image embeddings, find_similar and the browse UI's More like this (see Similarity search)
 - `app/api/v1/**`, `lib/agent-api.js`, `lib/agent-quota.js`, `lib/openapi.js`, `app/api/account/keys/**`: the agent API, its quota and usage counters, its OpenAPI spec and key management (see Agent API)
 - `next.config.mjs`: stamps each request with its real socket address for the admin guard and the rate limit
 - `lib/sqrap.js`: hash routing, search and filters, fetching from the API, infinite scroll, rendering and the lightbox
@@ -1314,7 +1335,8 @@ after verifying the sqrap.com domain.
 ## URLs
 
 State lives in the hash, so every view can be shared:
-`#/apps` (sites), `#/screens`, `#/sections`, `#/app/<id>` (one site), `#/liked`
+`#/apps` (sites), `#/screens`, `#/sections`, `#/app/<id>` (one site),
+`#/similar/<id>` (more like a section or home-page screen), `#/liked`
 (the signed-in account's saved sites and pages), `#/keys` (the API keys dialog,
 after signing in), plus
 `?q=&platform=&pattern=&section=&industry=&color=&theme=&style=&country=`. `platform`

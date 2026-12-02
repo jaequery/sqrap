@@ -1086,10 +1086,12 @@ moodboard"), free and as many as anyone needs.
   make public or private, copy the public link, delete (after a confirm) and
   remove designs.
 - A public board has a link `#/b/<share id>` that anyone can open, signed in or
-  not. It shows the board's name, the owner's display name only when they set
-  one (never the email), and its designs, each with its source domain link.
-  Making the board private again makes the link fall back to the browse view.
-  The share id is 16 random URL-safe characters, separate from the board id.
+  not. It shows the board's name and its designs, each with its source domain
+  link, and nothing about the owner (no email, and no name: the stored name
+  comes from Google, not from a display name the owner chose to publish).
+  Making the board private makes the link fall back to the browse view, and
+  making it public again draws a new link, so old ones stay dead. The share id
+  is 16 random URL-safe characters, separate from the board id.
 - A board that is not yours, private, deleted or unknown falls back to the
   browse view at `#/board/<id>` and `#/b/<share id>`, and its API routes answer
   the same 404, so nobody learns whether a private board exists.

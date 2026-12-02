@@ -4,8 +4,8 @@ import { fail, ok } from "../../../../../lib/auth";
 
 export const dynamic = "force-dynamic";
 
-// A public board for anyone, signed in or not: its name, the owner's display
-// name when they set one (never the email) and its public sites and pages. A
+// A public board for anyone, signed in or not: its name and its public sites
+// and pages, nothing about the owner. A
 // private, deleted or unknown board is the same 404.
 export async function GET(request, { params }) {
   const { shareId } = await params;

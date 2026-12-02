@@ -30,7 +30,9 @@ export async function POST(request, { params }) {
     }
     const t = await likeTargetOf({ siteId, pageId, platform });
     if (!t) return fail(404, "That design is not in the library");
-    if (!(await insertBoardItem({ boardId: board.id, ...t }))) return fail(409, `A board holds up to ${BOARD_ITEMS_MAX} designs. Start another board.`);
+    const added = await insertBoardItem({ boardId: board.id, ...t });
+    if (added === null) return fail(404, "That board does not exist");
+    if (!added) return fail(409, `A board holds up to ${BOARD_ITEMS_MAX} designs. Start another board.`);
     return ok({ target: t.target, add: true });
   } catch (err) {
     console.error(err);

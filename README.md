@@ -1044,9 +1044,44 @@ browsing never requires an account. It is hand-rolled, with no auth library:
   with that email. If that account had a password (which was never verified by
   email), the password and its sessions are dropped, so whoever pre-registered the
   address cannot keep access; the owner signs in with Google.
-- Routes: `app/api/auth/{signup,login,logout,me}` and `google/{start,callback}`;
-  `lib/auth.js` holds the server logic; the dialog lives in `app/page.jsx` and
-  `lib/sqrap.js` (`#/signin`, `#/signup`).
+- Password reset: "Forgot password?" in the sign-in dialog (`#/forgot`) posts
+  `POST /api/auth/forgot` `{ email }`, which always answers the same 200: the
+  lookup and the email run after the response, so neither the answer nor its
+  timing says whether the address has an account. A password account gets a
+  link to `#/reset?token=…` (works once, for 1 hour); a Google-only account gets
+  a hint to sign in with Google; an unknown address gets nothing. It is limited
+  to 10 requests per client and 3 per address per hour. `POST /api/auth/reset`
+  `{ token, password }` sets the new password, ends every session of the
+  account (and spends its other reset links), marks the email verified and signs
+  the caller in. An expired or used link answers 400 with a clear message.
+- Email verification: a password sign-up gets a link to `#/verify?token=…`
+  (7 days); `POST /api/auth/verify` `{ token }` sets `users.email_verified_at`
+  without signing anyone in. Until then the account menu shows a dismissible
+  "Confirm your email" note with "Resend link" (`POST /api/auth/verify/resend`,
+  signed in, 3 per account per hour). Nothing is blocked while unverified, and
+  a verified email grants nothing more: admin still needs a linked Google
+  identity and no password. Google sign-ins count as verified.
+- The page reads a link's token and takes it out of the URL at once
+  (`history.replaceState`). Tokens are 32 random bytes; table `auth_tokens`
+  (migration `015`) keeps only their SHA-256, with purpose, expiry and `used_at`.
+  A Google sign-in that drops a squatter's password also spends that account's
+  outstanding links. Forgot, reset, verify and resend require a JSON body and an
+  `Origin` matching the host.
+- Email goes out through [Resend](https://resend.com) (`lib/email.js`, plain
+  `fetch`, no SDK). Owner setup, once: add Resend from the Vercel Marketplace
+  (Storage/Integrations → Resend) so the project gets `RESEND_API_KEY`, verify
+  the sending domain (e.g. `sqrap.com`) in Resend's dashboard, and set
+  `SQRAP_EMAIL_FROM` (default `Sqrap <no-reply@sqrap.com>`) to an address on it.
+  Links point at `SQRAP_PUBLIC_URL`, else Vercel's production domain
+  (`VERCEL_PROJECT_PRODUCTION_URL`), never at the request's Host in production.
+  Without `RESEND_API_KEY`, local dev prints each email (link included) to the
+  server console; production hides "Forgot password?" and the verify note
+  (`GET /api/auth/me` reports `emailEnabled: false`) and the forgot and resend
+  routes answer 404.
+- Routes: `app/api/auth/{signup,login,logout,me,forgot,reset,verify}`,
+  `verify/resend` and `google/{start,callback}`; `lib/auth.js` holds the server
+  logic; the dialog lives in `app/page.jsx` and `lib/sqrap.js` (`#/signin`,
+  `#/signup`, `#/forgot`, `#/reset`, `#/verify`).
 
 ### Saved designs (Liked)
 
@@ -1069,7 +1104,7 @@ page on one platform), Pinterest-style, and find them all at `#/liked`.
   (`{ siteId, pageId?, platform?, liked }`, JSON only) and `GET /api/likes/items`
   (the saved sites and pages for the Liked view). At most 500 saves per account.
 
-Not built yet: email verification, password reset and named collections (boards).
+Not built yet: named collections (boards).
 
 ## Design catalog for agents (no key)
 

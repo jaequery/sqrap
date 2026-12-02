@@ -70,6 +70,11 @@ button.avatar:hover, button.avatar[aria-expanded="true"] { background: var(--sur
 .menu.account-menu { left: auto; right: 0; min-width: 220px; }
 .account-menu[hidden] { display: none; }
 .account-menu .menu-group { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* "Confirm your email": a hairline note at the top of the account menu with two small actions. */
+.account-menu .menu-note { margin: 0 0 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); font-size: 13.5px; color: var(--ink-2); max-width: 260px; }
+.account-menu .menu-note p { margin: 0 0 6px; }
+.account-menu .menu-note-actions { display: flex; gap: 4px; margin: 0 -8px -6px; }
+.account-menu .menu-note-actions button { height: 30px; padding: 0 8px; font-size: 13.5px; }
 .search-toggle { display: none; }
 
 /* ---------- Chip and segmented control ---------- */
@@ -426,6 +431,9 @@ dialog .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .google-btn { margin: 0 0 16px; height: 44px; padding: 0 20px; }
 .google-btn[hidden] { display: none; }
 .auth-switch { margin: 16px 0 0; font-size: 14.5px; }
+/* "Forgot password?" sits under the password field; the lead explains forgot, reset and verify. */
+.auth-forgot { margin: -4px 0 8px; font-size: 14.5px; }
+.auth-forgot[hidden], .auth-lead[hidden], #auth-form .field[hidden], #auth-form .row [hidden], .auth-switch[hidden] { display: none; }
 
 /* API keys dialog: the new key once, then the list of keys with a revoke chip each. */
 dialog code { font: 13.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0; }

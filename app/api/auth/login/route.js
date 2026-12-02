@@ -23,7 +23,10 @@ export async function POST(request) {
       keys.forEach(strike);
       return fail(401, BAD);
     }
-    return ok({ user: publicUser(user) }, { headers: { "Set-Cookie": await startSession(request, user.id) } });
+    // Bound to the hash just checked: a reset that lands meanwhile wins.
+    const cookie = await startSession(request, user.id, { passwordHash: user.password_hash });
+    if (!cookie) return fail(401, BAD);
+    return ok({ user: publicUser(user) }, { headers: { "Set-Cookie": cookie } });
   } catch (err) {
     console.error(err);
     return fail(500, "Could not sign in. Try again later.");

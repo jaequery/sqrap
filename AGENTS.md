@@ -6,8 +6,11 @@ is the first thing a Fredrin Worker reads.
 
 ## Project
 
-Sqrap is a public design-inspiration library, in the spirit of Mobbin but with
-its own name, branding and content. Visitors browse apps and screens, search,
+Sqrap is the 100% free, open-source alternative to Mobbin (MIT, `LICENSE`): a
+public design-inspiration library with its own name, branding and content. Name
+Mobbin only as a plain-text comparison (never its logo or assets, nothing that
+implies affiliation), and never add paid tiers or pricing copy. The positioning
+copy lives in `lib/claim.js` (`FREE_CLAIM`, `REPO_URL`). Visitors browse apps and screens, search,
 and filter by platform, UI pattern and industry. Accounts (email/password and Google, see README "Accounts") exist, but
 browsing stays open. Signed-in users can save sites and pages to their Liked view
 (`#/liked`, README "Saved designs") and collect them in named boards with optional public links (`#/boards`, README "Boards"). Anyone can open "More like this" on a section or

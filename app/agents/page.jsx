@@ -1,4 +1,4 @@
-import { AGENT_CLAIM } from "../../lib/claim";
+import { AGENT_CLAIM, FREE_CLAIM } from "../../lib/claim";
 import CodeBlock from "./CodeBlock";
 
 const SITE = (process.env.SQRAP_PUBLIC_URL || "https://sqrap.com").replace(/\/$/, "");
@@ -6,7 +6,7 @@ const MCP = `${SITE}/mcp`;
 
 export const metadata = {
   title: "Use Sqrap with your agent — Sqrap",
-  description: `${AGENT_CLAIM} Let your agent pick a design from the keyless catalog, or connect Claude Code, Cursor or VS Code to Sqrap's MCP server.`,
+  description: `${FREE_CLAIM} ${AGENT_CLAIM} Let your agent pick a design from the keyless catalog, or connect Claude Code, Cursor or VS Code to Sqrap's MCP server.`,
 };
 
 const CLAUDE = `claude mcp add --transport http sqrap ${MCP} \\

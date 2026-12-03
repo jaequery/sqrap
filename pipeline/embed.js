@@ -1,6 +1,8 @@
-// Makes the image embeddings find_similar searches (lib/embeddings.js): one per
-// section, then one per home-page screen, of public sites, from the top agent
-// tile (pipeline/agent-images.js). Rows without agent images wait for them.
+// Makes the image embeddings find_similar searches (lib/embeddings.js, SigLIP
+// on this machine's CPU): one per section, then one per home-page screen, of
+// public sites, from the top agent tile (pipeline/agent-images.js). Rows
+// without agent images wait for them, and a row made by another model
+// (EMBED_MODEL changed) counts as pending.
 //
 // Used by the cron route (embedNew: newest approvals first, a small time-boxed
 // batch per run) and scripts/backfill-embeddings.js. State is in the database,
@@ -31,8 +33,9 @@ const KINDS = {
 
 function pendingWhere(kind, params) {
   params.maxAttempts = MAX_ATTEMPTS;
+  params.model = EMBED_MODEL;
   params.skip ??= [];
-  return `(e.id IS NULL OR (e.embedding IS NULL AND e.attempts < @maxAttempts))
+  return `(e.id IS NULL OR e.model <> @model OR (e.embedding IS NULL AND e.attempts < @maxAttempts))
     AND NOT (${KINDS[kind].row}.id = ANY(@skip)) AND ${publicSites(params)}`;
 }
 
@@ -61,11 +64,13 @@ function save(kind, r, { vector = null, error = null }) {
     SELECT @id, @siteId, @id, @model, @vec::vector, CASE WHEN @error::text IS NULL THEN 0 ELSE 1 END, @error, @now
     FROM sites s WHERE s.id = @siteId AND ${publicSites(params)}
     ON CONFLICT (id) DO UPDATE SET model = excluded.model, embedding = excluded.embedding, last_error = excluded.last_error,
-      attempts = CASE WHEN excluded.embedding IS NULL THEN embeddings.attempts + 1 ELSE embeddings.attempts END,
+      attempts = CASE WHEN excluded.embedding IS NOT NULL THEN embeddings.attempts
+        WHEN embeddings.model <> excluded.model THEN 1 ELSE embeddings.attempts + 1 END,
       created_at = excluded.created_at`, params);
 }
 
-// A gateway answer that blames the input, not the moment.
+// An answer that blames the input (a gateway 4xx, or an image SigLIP cannot
+// decode: 422), not the moment.
 const refused = (err) => err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
 
 // Embeds `rows` of `kind` (from pendingRows) in gateway calls of EMBED_BATCH.
@@ -108,7 +113,7 @@ export async function embedRows(kind, rows, { dryRun = false, signal, log = () =
     try {
       await embed(ready);
     } catch (err) {
-      // Credentials or quota: the next batch would fail the same way.
+      // Credentials or quota (a gateway model): the next batch would fail the same way.
       if ([401, 402, 403].includes(err.status) || err instanceof EmbeddingsDisabled) throw err;
       // Out of time: nothing is wrong with these rows.
       if (signal?.aborted || err.name === "AbortError" || err.name === "TimeoutError") {

@@ -11,7 +11,7 @@
 // vector was made (a new page, styles), or when it failed fewer than
 // MAX_ATTEMPTS times.
 import { all, run, tx } from "../lib/db.js";
-import { EMBED_MODEL, EmbeddingsDisabled, embedTexts, vectorText } from "../lib/embeddings.js";
+import { EmbeddingsDisabled, embedTexts, TEXT_EMBED_MODEL, vectorText } from "../lib/embeddings.js";
 import { publicSites } from "../lib/queries.js";
 
 export const MAX_ATTEMPTS = 3;
@@ -36,7 +36,7 @@ const FROM = `sites s CROSS JOIN LATERAL (SELECT ${SITE_TEXT} AS text) t
   LEFT JOIN site_embeddings se ON se.site_id = s.id`;
 
 function pendingWhere(params) {
-  Object.assign(params, { maxAttempts: MAX_ATTEMPTS, model: EMBED_MODEL });
+  Object.assign(params, { maxAttempts: MAX_ATTEMPTS, model: TEXT_EMBED_MODEL });
   params.skip ??= [];
   return `${publicSites(params)} AND NOT (s.id = ANY(@skip))
     AND (se.site_id IS NULL OR se.model <> @model OR se.text_hash <> md5(t.text)
@@ -63,7 +63,7 @@ export function pendingSites(n, skip = []) {
 // has an error and fewer than MAX_ATTEMPTS. Only while the site is public: a
 // site that left view meanwhile has had its row purged.
 function save(r, { vector = null, error = null }) {
-  const params = { id: r.id, model: EMBED_MODEL, hash: r.hash, vec: vector && vectorText(vector), error, now: new Date().toISOString() };
+  const params = { id: r.id, model: TEXT_EMBED_MODEL, hash: r.hash, vec: vector && vectorText(vector), error, now: new Date().toISOString() };
   return run(`
     INSERT INTO site_embeddings (site_id, model, text_hash, embedding, attempts, last_error, created_at)
     SELECT s.id, @model, @hash, @vec::vector, CASE WHEN @error::text IS NULL THEN 0 ELSE 1 END, @error, @now

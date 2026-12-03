@@ -104,11 +104,10 @@ async function cronRun(started, mode, queued) {
   const purges = await retryPendingPurges({ limit: 64, ms: 15 * 1000 }).catch((err) => ({ error: err.message }));
   // Agent API usage (Redis) into agent_usage_weekly: the running and the previous week.
   const agentUsage = await snapshotAgentUsage().catch((err) => ({ error: err.message }));
-  // Image embeddings for find_similar, for sites approved by earlier runs:
-  // a small batch, time-boxed so the pipeline below keeps its share of the run.
-  const embeddings = embeddingsEnabled()
-    ? await embedNew({ limit: EMBED_LIMIT, signal: AbortSignal.timeout(EMBED_MS), log: console.error }).catch((err) => ({ error: err.message }))
-    : { skipped: "no AI Gateway credentials" };
+  // Image embeddings for find_similar (SigLIP in this function, no API), for
+  // sites approved by earlier runs: a small batch, time-boxed so the pipeline
+  // below keeps its share of the run.
+  const embeddings = await embedNew({ limit: EMBED_LIMIT, signal: AbortSignal.timeout(EMBED_MS), log: console.error }).catch((err) => ({ error: err.message }));
   // Site text vectors for find_designs: new sites, and sites whose text changed
   // (a new page, styles). Text is cheap and fast, so a short box suffices.
   const siteEmbeddings = embeddingsEnabled()

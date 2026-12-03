@@ -1270,11 +1270,20 @@ owner turns it on in the dashboard; nothing in the code depends on it.
 ## Similarity search
 
 `find_similar` (REST `/api/v1/similar`, MCP tool `find_similar`) searches image
-embeddings: one 512-dim vector per section and per home-page screen of a public
-site, from its top agent tile, made by `cohere/embed-v4.0` through Vercel AI
-Gateway (`lib/embeddings.js`; `AI_GATEWAY_API_KEY` or the Vercel OIDC token,
-like the judge). They live in `embeddings` (migration `009`, pgvector with an
-HNSW cosine index; Neon has the extension). Results are public sections or
+embeddings: one 768-dim vector per section and per home-page screen of a public
+site, from its top agent tile, made by SigLIP base
+(`Xenova/siglip-base-patch16-224`, fp16) running on the server's own CPU
+through transformers.js and onnxruntime-node (`lib/siglip.js`): no API, no
+cost per image, about 0.3 s per image. The weights (~180 MB) download from the
+Hugging Face hub on first use (into `/tmp/siglip` on Vercel, or
+`SIGLIP_CACHE_DIR`). They live in `embeddings` (migrations `009` and `018`,
+pgvector with an HNSW cosine index; Neon has the extension).
+
+Until migration `018` these vectors came from `cohere/embed-v4.0` through AI
+Gateway, sent as `data:image/webp;base64,…` strings to its OpenAI-compatible
+`/embeddings` endpoint, which embedded (and billed) them as text: the vectors
+had no visual meaning and "More like this" was close to random. `018` drops
+them. Results are public sections or
 screens, most similar first, with `similarity` (cosine); a query by `id` leaves
 out that item's own site, and `kind`, `type`, `platform` and `limit` (at most
 48) narrow it. An uploaded screenshot is scaled like an agent tile, embedded in
@@ -1285,10 +1294,11 @@ first, time-boxed to a minute) before the pipeline (`pipeline/embed.js`). A
 failed image keeps a row with its error and is retried up to 3 times. Sites
 already in the library are backfilled with `npm run embed:backfill`: without
 `--yes` it embeds 50 pending sections without storing them and prints the
-estimated cost of everything pending; with `--yes` it embeds it all, and can be
-stopped and run again. When a site leaves public view, `purgeSiteShots` deletes
-its embeddings. `AI_GATEWAY_BASE_URL` points the client at another
-OpenAI-compatible `/embeddings` endpoint, such as a local stub.
+estimated time for everything pending; with `--yes` it embeds it all (a row
+made by another model counts as pending), and can be stopped and run again. Run
+it on a fast machine: the whole library is about 140K images, roughly 0.3 s each
+per process. When a site leaves public view, `purgeSiteShots` deletes its
+embeddings.
 
 ### More like this (browse UI, no key)
 
@@ -1311,8 +1321,8 @@ value, allows 60 requests a minute per client address (`x-sqrap-peer`, as the
 auth routes), and is cached for 5 minutes (`s-maxage=300`).
 
 ```sh
-npm run db:migrate                    # 009: pgvector and the embeddings table
-npm run embed:backfill                # dry run: 50 sections, estimated total cost
+npm run db:migrate                    # 009: pgvector and the embeddings table; 018: SigLIP
+npm run embed:backfill                # dry run: 50 sections, estimated total time
 npm run embed:backfill -- --yes       # everything pending (--batch 32 --limit N)
 curl -H "Authorization: Bearer $SQRAP_KEY" "https://sqrap.com/api/v1/similar?id=<section id>&limit=5"
 curl -H "Authorization: Bearer $SQRAP_KEY" -H "Content-Type: image/png" --data-binary @shot.png \
@@ -1337,12 +1347,12 @@ How it ranks:
 
 - The brief is embedded as a text query (`embedTexts`, `cohere/embed-v4.0`
   with Cohere's `input_type` `search_query`, passed as
-  `providerOptions.cohere`). embed-v4.0 puts text and images in one space, so
-  the same vector is compared with each public site's **text vector** (`text`)
-  and with the stored **image vectors** of its home-page screens (`visual`,
-  see Similarity search); sections' own image vectors count in the per-item
-  score below. A screenshot adds `look`: its image vector against the same
-  images.
+  `providerOptions.cohere`) and compared with each public site's **text
+  vector** (`text`). The image vectors are SigLIP (see Similarity search), a
+  different space, so the brief is not compared with images (`visual` is
+  always absent). A screenshot adds `look`: its SigLIP vector against the
+  home-page screens' image vectors, and each section's or screen's own vector
+  in the per-item score below.
 - A site's match blends those signals with the judge's `quality` (1-10, over
   10): text 50%, visual 30%, look 35% (only with an image) and quality 20%,
   scaled to sum to 1 over the signals present. Similarities are min-max
@@ -1351,7 +1361,7 @@ How it ranks:
   different scales. Without any vectors it falls back to quality, and `note`
   says so.
 - Screens and sections come from the 40 best sites: an item's match is its
-  site's match (65%), its own image against the brief and screenshot (20%;
+  site's match (65%), its own image against the screenshot (20%;
   only sections and home-page screens have one, others count as average) and
   whether its page pattern or section type is one the brief names (15%; with
   no item vectors at all, the image share goes to the site). One

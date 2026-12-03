@@ -1,5 +1,5 @@
 import { publicOrigin } from "../../lib/auth";
-import { AGENT_CLAIM } from "../../lib/claim";
+import { AGENT_CLAIM, FREE_CLAIM, FREE_DETAIL, REPO_URL } from "../../lib/claim";
 
 export const dynamic = "force-dynamic";
 
@@ -8,9 +8,9 @@ export function GET(request) {
   const o = publicOrigin(request);
   const text = `# Sqrap
 
-> Sqrap is a free, open design-inspiration library of real, well-designed websites, captured page by page (home, pricing, sign up, …) and section by section (hero, pricing table, FAQ, footer, …), with palettes, light/dark themes, visual styles (minimal, editorial, brutalist, …) and screenshots. Every item names and links the site it came from.
+> ${FREE_CLAIM} ${FREE_DETAIL} It is a design-inspiration library of real, well-designed websites, captured page by page (home, pricing, sign up, …) and section by section (hero, pricing table, FAQ, footer, …), with palettes, light/dark themes, visual styles (minimal, editorial, brutalist, …) and screenshots. Every item names and links the site it came from.
 
-${AGENT_CLAIM} Browse it at ${o}/. Agents read the whole catalog as markdown with no API key; the MCP server and REST API add more with a free key (create one at ${o}/#/keys).
+${AGENT_CLAIM} Browse it at ${o}/. The code is MIT licensed: ${REPO_URL}. Agents read the whole catalog as markdown with no API key; the MCP server and REST API add more with a free key (create one at ${o}/#/keys).
 
 ## Pick a design for a project (no key)
 

@@ -1,5 +1,9 @@
 # Sqrap
 
+**Sqrap is the 100% free, open-source alternative to Mobbin.** No paywall, no
+account needed to browse, and the code is MIT licensed (see [LICENSE](LICENSE)).
+Sqrap is an independent project, not affiliated with Mobbin.
+
 A public design-inspiration library of real, well-designed websites. A local
 pipeline discovers sites, captures them at desktop and mobile widths, and
 publishes the ones that pass a quality gate. Visitors browse sites and their

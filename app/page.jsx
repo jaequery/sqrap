@@ -1,5 +1,11 @@
-import { AGENT_CLAIM } from "../lib/claim";
+import { AGENT_CLAIM, FREE_CLAIM, FREE_DETAIL, REPO_URL, SITE_DESCRIPTION, SITE_TITLE } from "../lib/claim";
 import Sqrap from "./Sqrap";
+
+// Share previews for the home page only, so /privacy, /terms and /agents do not inherit them.
+export const metadata = {
+  openGraph: { title: SITE_TITLE, description: SITE_DESCRIPTION, siteName: "Sqrap", type: "website", url: "/" },
+  twitter: { card: "summary", title: SITE_TITLE, description: SITE_DESCRIPTION },
+};
 
 // What an agent that reads this page's HTML learns about the site.
 const JSON_LD = JSON.stringify({
@@ -7,7 +13,9 @@ const JSON_LD = JSON.stringify({
   "@type": "WebSite",
   name: "Sqrap",
   url: "https://sqrap.com/",
-  description: `${AGENT_CLAIM} A free library of real, well-designed websites, labeled by industry, style, theme, palette, page and section. Agents read it as markdown at /designs.md, with no API key.`,
+  license: "https://opensource.org/licenses/MIT",
+  codeRepository: REPO_URL,
+  description: `${FREE_CLAIM} ${FREE_DETAIL} ${AGENT_CLAIM} A free library of real, well-designed websites, labeled by industry, style, theme, palette, page and section. Agents read it as markdown at /designs.md, with no API key.`,
 }).replace(/</g, "\\u003c");
 
 export default function Page() {
@@ -43,6 +51,9 @@ export default function Page() {
       <main className="main">
         {/* Server-rendered, so agents that fetch the page without running JS read it too. lib/sqrap.js hides it outside the browse views. */}
         <p className="agent-note" id="agent-note">
+          <b>The 100% free, open-source alternative to Mobbin.</b> {FREE_DETAIL}{" "}
+          <a href={REPO_URL} rel="noopener">GitHub</a>
+          <br />
           <b>The most AI agent friendly design inspiration site on the internet.</b>{" "}
           Give your agent a project brief and sqrap.com, and it picks the design that fits.{" "}
           <a href="/agents">How it works</a> · <a href="/designs.md">Catalog for agents</a>
@@ -58,6 +69,7 @@ export default function Page() {
 
       <dialog id="about">
         <h2>About Sqrap</h2>
+        <p><b>{FREE_CLAIM}</b> {FREE_DETAIL} The code is MIT licensed <a className="link" href={REPO_URL} rel="noopener">on GitHub</a>.</p>
         <p>Sqrap is an open library of real, well-designed websites from around the world. Browse by site, by page or by section, search, and filter by platform, page pattern, section type, industry, color, light or dark theme, style and country.</p>
         <p>Every screenshot links to the site it was captured from, and each site's name and logo belong to its owner. Read how we handle account data in the <a className="link" href="/privacy">privacy policy</a>.</p>
         <p>Own a site listed here? <button className="link" id="removal-open" type="button">Request removal</button></p>

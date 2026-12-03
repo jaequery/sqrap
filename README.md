@@ -822,6 +822,7 @@ says so. Browsers without image clipboard support show no Copy button.
 | `GET /api/screens?…same filters…&cursor&limit=36` | page screenshots |
 | `GET /api/sections?type&…same filters…&cursor&limit=36` | section crops |
 | `GET /api/similar?id&kind&type&platform&limit=24` | "More like this": sections or screens of other public sites that look like the section or home-page screen `id` (see Similarity search) |
+| `GET /api/similar-sites?id&limit=12` | "Similar sites": other public sites whose text vector is closest to site `id`'s (see Similarity search) |
 | `GET /api/suggest?q` | up to 8 suggestions for the search box: page patterns, section types, industries, then sites |
 | `GET /shots/<siteId>/<file>.webp` | a captured image of a public site, cached as immutable (any site for the admin, uncached) |
 
@@ -1295,7 +1296,8 @@ OpenAI-compatible `/embeddings` endpoint, such as a local stub.
 Visitors use the same search without a key. Section and screen cards, and the
 lightbox, carry a "More like this" button when the item has an embedding (the
 browse shapes have `similar: true`; only sections and home-page screens are
-embedded). It opens `#/similar/<id>`: the item on top with its source domain,
+embedded). On cards the sparkle button is always visible (muted until the card
+is hovered or focused), not only on hover. It opens `#/similar/<id>`: the item on top with its source domain,
 then the most similar ones from other sites, each opening in the lightbox. An
 unknown, non-public or not-yet-embedded id falls back to the browse view.
 
@@ -1309,6 +1311,18 @@ as in `find_similar`, and `limit` defaults to 24 (at most 48). It answers 404
 for an unknown, non-public or not-embedded id and 400 for an unknown filter
 value, allows 60 requests a minute per client address (`x-sqrap-peer`, as the
 auth routes), and is cached for 5 minutes (`s-maxage=300`).
+
+A site page (`#/app/<id>`) ends with a **Similar sites** row: up to 12 other
+public sites, most similar first, as cards of the sites grid that open their
+own site pages. They are ranked by the cosine similarity of the sites' text
+vectors (`site_embeddings`, made by `pipeline/embed-sites.js`, see `npm run
+embed:sites`), compared exactly with no index. The row is left out when the
+site has no vector yet or nothing matches. `GET /api/similar-sites?id=<site
+id>&limit=12` backs it (`similarSites` in `lib/queries.js`): it needs no key,
+makes no embedding call and charges no quota, and answers `{ data: { items,
+total } }` in the sites-grid card shape (`items` empty without a vector),
+`limit` at most 24. It answers 404 for an unknown or non-public site, allows 60
+requests a minute per client address, and is cached for 5 minutes.
 
 ```sh
 npm run db:migrate                    # 009: pgvector and the embeddings table

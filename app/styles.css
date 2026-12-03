@@ -325,12 +325,15 @@ a.accel-badge:hover { background: var(--surface); }
   border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--bg); color: var(--ink); cursor: pointer;
   opacity: 0; transition: opacity 0.2s ease, background-color 0.2s ease;
 }
-.card:hover .like, .card:focus-within .like, .like[aria-pressed="true"],
-.card:hover .more-like, .card:focus-within .more-like { opacity: 1; }
+.card:hover .like, .card:focus-within .like, .like[aria-pressed="true"] { opacity: 1; }
+/* More like this stays visible at rest so it can be found: a muted icon that
+   turns --ink on card hover or focus. */
+.more-like { opacity: 1; color: var(--mute); transition: color 0.2s ease, background-color 0.2s ease; }
+.card:hover .more-like, .card:focus-within .more-like { color: var(--ink); }
 .like:hover, .more-like:hover { background: var(--surface); }
 .like ~ .more-like { right: 54px; }
 .board-btn ~ .more-like { right: 98px; }
-@media (hover: none) { .like, .more-like { opacity: 1; } }
+@media (hover: none) { .like { opacity: 1; } .more-like { color: var(--ink); } }
 [data-like][aria-pressed="true"] svg.i { color: var(--accent); fill: currentColor; }
 @media (prefers-reduced-motion: reduce) {
   .card:hover .frame img { transform: none; }

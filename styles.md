@@ -238,6 +238,14 @@ Site, page and section cards share one shape: a **frame** and a **caption**.
   `--accent` check on those holding the design (the count otherwise), then "New
   board…", which turns into a `--chip` pill input and a small `--ink` pill
   button. While the menu is open the button's icon is `--accent`.
+- **More like this** (`.more-like`): the same 36px round button, left of the
+  heart (and of the board button when there is one), with a sparkle icon, on
+  sections and home-page screens. Unlike the heart it is always visible so it
+  can be found: the icon is `--mute` at rest and `--ink` on card hover or focus
+  (and on touch screens).
+- **Similar sites**: at the bottom of a site page, a `.group-title` "Similar
+  sites" over the sites grid (`.app-grid`). The row is left out entirely when
+  there is nothing to show.
 
 ### Boards (`#/boards`, `#/board/<id>`, `#/b/<share id>`)
 - `#/boards`: the `.site-head` headline "Boards", an inline form (`.inline-form`:

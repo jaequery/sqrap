@@ -16,6 +16,21 @@ if (!globalThis.__sqrapPeerStamp) {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // SigLIP image embeddings (lib/siglip.js) load onnxruntime-node's native
+  // binding at runtime: keep both out of the bundle.
+  serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node"],
+  // Vercel runs linux x64: leave out the other platforms' ONNX Runtime builds,
+  // the WebAssembly runtime (Node uses the native one) and any model weights a
+  // local run cached inside the package (they download to /tmp on Vercel).
+  outputFileTracingExcludes: {
+    "*": [
+      "./node_modules/onnxruntime-node/bin/napi-v3/darwin/**/*",
+      "./node_modules/onnxruntime-node/bin/napi-v3/win32/**/*",
+      "./node_modules/onnxruntime-node/bin/napi-v3/linux/arm64/**/*",
+      "./node_modules/onnxruntime-web/**/*",
+      "./node_modules/@huggingface/transformers/.cache/**/*",
+    ],
+  },
   // The cron pipeline launches Chromium: Playwright reads files the tracer
   // misses (browsers.json), and @sparticuz/chromium unpacks its bin/ at runtime.
   outputFileTracingIncludes: {

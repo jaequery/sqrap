@@ -33,8 +33,12 @@ const nextConfig = {
   },
   // The cron pipeline launches Chromium: Playwright reads files the tracer
   // misses (browsers.json), and @sparticuz/chromium unpacks its bin/ at runtime.
+  // onnxruntime-node's binding (SigLIP, lib/siglip.js) loads libonnxruntime.so
+  // beside it through its rpath, which the tracer cannot see: without these the
+  // function fails to load ONNX Runtime and no image is embedded.
   outputFileTracingIncludes: {
     "/api/cron/pipeline": ["./node_modules/playwright-core/**/*", "./node_modules/@sparticuz/chromium/bin/**/*"],
+    "*": ["./node_modules/onnxruntime-node/bin/napi-v3/linux/x64/*.so*"],
   },
 };
 

@@ -34,8 +34,13 @@ Zero counts mean references are not captured yet; never invent them.
 
 ## How
 
-**With the MCP server** (tools named `find_designs`, `design_brief`,
-`search_screens`, `search_sections`, `get_site`, `find_similar`, `list_filters`):
+**With the MCP server** (`https://sqrap.com/mcp`; tools named `find_designs`, `design_brief`,
+`search_screens`, `search_sections`, `get_site`, `find_similar`, `list_filters`).
+It works without a key: `find_designs` (brief at most 500 characters, no
+image), `search_screens`, `search_sections`, `get_site` and `list_filters`
+answer keyless with a small daily limit per address. A free key from
+https://sqrap.com/#/keys raises the limit and unlocks `design_brief` and
+`find_similar`.
 
 1. **Call `find_designs` first, with the project's context, instead of
    browsing.** Write the brief from what you know about the project (README,

@@ -1,41 +1,14 @@
 import { AGENT_CLAIM, FREE_CLAIM } from "../../lib/claim";
+import { ASK, CLAUDE, CURL, CURSOR, MCP, SKILL, VSCODE } from "../../lib/agents-guide";
 import CodeBlock from "./CodeBlock";
-
-const SITE = (process.env.SQRAP_PUBLIC_URL || "https://sqrap.com").replace(/\/$/, "");
-const MCP = `${SITE}/mcp`;
 
 export const metadata = {
   title: "Use Sqrap with your agent — Sqrap",
   description: `${FREE_CLAIM} ${AGENT_CLAIM} Let your agent pick a design from the keyless catalog, or connect Claude Code, Cursor or VS Code to Sqrap's MCP server.`,
+  // This guide as markdown (proxy.js also answers /agents with it for
+  // Accept: text/markdown), and llms.txt as in app/layout.jsx.
+  alternates: { types: { "text/markdown": "/agents.md", "text/plain": "/llms.txt" } },
 };
-
-const CLAUDE = `claude mcp add --transport http sqrap ${MCP} \\
-  --header "Authorization: Bearer YOUR_SQRAP_KEY"`;
-
-const CURSOR = JSON.stringify({
-  mcpServers: { sqrap: { url: MCP, headers: { Authorization: "Bearer YOUR_SQRAP_KEY" } } },
-}, null, 2);
-
-const VSCODE = JSON.stringify({
-  inputs: [{ type: "promptString", id: "sqrap-key", description: "Sqrap API key", password: true }],
-  servers: { sqrap: { type: "http", url: MCP, headers: { Authorization: "Bearer ${input:sqrap-key}" } } },
-}, null, 2);
-
-const SKILL = `mkdir -p ~/.claude/skills/sqrap && \\
-curl -fsSL -o ~/.claude/skills/sqrap/SKILL.md \\
-  https://raw.githubusercontent.com/jaequery/sqrap/main/skills/sqrap/SKILL.md`;
-
-const ASK = `Read ${SITE}/designs.md and pick the design that best fits my project:
-a meditation app for busy parents, calm and friendly, light theme.
-Explain why, and link the site it comes from.`;
-
-const CURL = `curl -H "Authorization: Bearer YOUR_SQRAP_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"brief": "Pricing page for a dev-tools startup, dark and dense"}' \\
-  "${SITE}/api/v1/match"
-
-curl -H "Authorization: Bearer YOUR_SQRAP_KEY" \\
-  "${SITE}/api/v1/sections?type=Pricing%20table&limit=5"`;
 
 // How to point an AI coding agent at Sqrap: the MCP server, the skill, the
 // REST API and the terms. Linked from About and the API keys dialog.
@@ -60,7 +33,7 @@ export default function Agents() {
           <p>Give Claude Code, Cursor or VS Code real websites to look at before they build a landing, pricing or signup page. Sqrap's MCP server finds whole pages and single sections (hero, pricing table, footer…) with their palettes, themes and screenshots, and always names the site they came from.</p>
 
           <h2>No setup: point your agent at Sqrap</h2>
-          <p>Any agent that can fetch a URL can read Sqrap, with no key and no JavaScript. <a href="/designs.md">/designs.md</a> is the whole catalog as markdown, with filters by industry, style, theme, page and color, and a short guide to matching a brief to a design. Each design has its own page, such as <code>/designs/linear.app.md</code>, with every captured page's palette and sections top to bottom. <a href="/llms.txt">/llms.txt</a> points to all of it. Ask your agent:</p>
+          <p>Any agent that can fetch a URL can read Sqrap, with no key and no JavaScript. <a href="/designs.md">/designs.md</a> is the whole catalog as markdown, with filters by industry, style, theme, page and color, and a short guide to matching a brief to a design. Each design has its own page, such as <code>/designs/linear.app.md</code>, with every captured page's palette and sections top to bottom. <a href="/llms.txt">/llms.txt</a> points to all of it, and <a href="/llms-full.txt">/llms-full.txt</a> has everything in one fetch. Ask your agent:</p>
           <CodeBlock label="Prompt">{ASK}</CodeBlock>
 
           <h2>For more, connect the MCP server</h2>

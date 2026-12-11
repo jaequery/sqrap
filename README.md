@@ -1201,6 +1201,32 @@ more (image tiles, sections by type, similarity, briefs) with a key; with one,
 an agent can skip the catalog and send its project brief to `find_designs`
 (see Match a brief), as the `/designs.md` guide tells it.
 
+Entry points for crawlers, AI search and agents:
+
+- `/robots.txt` (`app/robots.txt/route.js`, a route so it can carry comments
+  pointing at `/llms.txt`): every crawler may read everything public, with an
+  explicit `Allow: /` group for the AI crawlers (GPTBot, OAI-SearchBot,
+  ChatGPT-User, ClaudeBot, Claude-User, Claude-SearchBot, PerplexityBot,
+  Perplexity-User, Google-Extended, Applebot-Extended, CCBot, Bytespider,
+  meta-externalagent). Admin, auth, account, likes, boards, operator, cron,
+  clicks and removal APIs are disallowed in every group. Ends with `Sitemap:`.
+- `/sitemap.xml` (`app/sitemap.js`): `/`, `/agents`, `/designs.md`, `/llms.txt`,
+  `/llms-full.txt`, `/terms` and one `/designs/<domain>.md` per public site
+  (`sitemapSites` in `lib/agent-catalog.js`: public status, no blocking opt-out),
+  `lastModified` from its latest captured screen. Built at deploy and rebuilt at
+  most hourly; a build without `DATABASE_URL` lists only the fixed pages. One
+  sitemap holds 50,000 URLs: past that, split it with `generateSitemaps`.
+- `/llms.txt` (`app/llms.txt/route.js`, text in `lib/llms.js`) and
+  `/llms-full.txt` (`app/llms-full.txt/route.js`): llms.txt followed by every
+  public design (`fullCatalogMarkdown`), so an agent takes the whole library in
+  one fetch; an hour on the CDN.
+- Markdown by `Accept`: `proxy.js` rewrites `/` to `/index.md` (the llms.txt
+  text) and `/agents` to `/agents.md` (the setup guide, `lib/agents-guide.js`,
+  which the HTML page shares its snippets with) when the request lists
+  `text/markdown` with a q at least that of `text/html`. Browsers keep the HTML.
+  The markdown answers send `Vary: Accept`; Next sets `Vary` on its HTML pages
+  itself. Same facts as the pages, only in markdown (no cloaking).
+
 ## Agent API
 
 A read-only, keyed JSON API for scripts and AI agents under `/api/v1/`,
@@ -1519,6 +1545,7 @@ after verifying the sqrap.com domain.
 - `app/terms/page.jsx`: the terms for agents and API use
 - `app/mcp/route.js`, `lib/agent-mcp.js`, `app/agents/`, `skills/sqrap/`, `app/llms.txt/route.js`, `server.json`: the MCP server, its setup page, the Claude Code skill, llms.txt and the MCP Registry entry (see MCP server)
 - `app/designs.md/route.js`, `app/designs/[ref]/route.js`, `lib/agent-catalog.js`, `lib/claim.js`: the keyless markdown design catalog for agents and Sqrap's claim (see Design catalog for agents)
+- `app/robots.txt/route.js`, `app/sitemap.js`, `app/llms.txt/route.js`, `app/llms-full.txt/route.js`, `lib/llms.js`, `proxy.js`, `app/index.md/route.js`, `app/agents.md/route.js`, `lib/agents-guide.js`: robots.txt, the sitemap, llms.txt and markdown by Accept for crawlers and agents (see Design catalog for agents)
 - `app/api/auth/**`, `lib/auth.js`: accounts (see Accounts) and API keys
 - `app/api/likes/**`: saved designs and the Liked view's data (see Saved designs)
 - `app/api/boards/**`, `lib/boards.js`: boards and public board links (see Boards)

@@ -11,8 +11,8 @@ const handler = createMcpHandler(registerTools, { serverInfo: SERVER_INFO, instr
 // The remote MCP server (Streamable HTTP, stateless). A request with no
 // Authorization header is keyless: it may call the read-only tools in
 // ANON_TOOLS (lib/agent-mcp.js) within a small daily quota per caller address
-// (clientIp: the socket peer stamped by next.config.mjs, never a client-sent
-// X-Forwarded-For). A request that sends Authorization needs a valid Sqrap API
+// (clientIp in lib/auth.js: the socket peer stamped by next.config.mjs, or the
+// last X-Forwarded-For hop only when that peer is a local or private proxy). A request that sends Authorization needs a valid Sqrap API
 // key (else 401, never a silent downgrade to keyless) and the tools charge that
 // key's quota per call.
 async function mcp(request) {

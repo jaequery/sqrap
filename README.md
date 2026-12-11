@@ -1373,8 +1373,9 @@ out that item's own site, and `kind`, `type`, `platform` and `limit` (at most
 48) narrow it. An uploaded screenshot is scaled like an agent tile, embedded in
 memory and never stored, and counts as 5 calls against the key's quota.
 
-Every cron run embeds up to 64 new items (sections first, newest approvals
-first, time-boxed to a minute) before the pipeline (`pipeline/embed.js`). A
+A cron of its own (`/api/cron/embed`, every 5 minutes, away from the
+pipeline's Chromium) embeds pending items for up to 4 minutes per run
+(sections first, newest approvals first, `pipeline/embed.js`). A
 failed image keeps a row with its error and is retried up to 3 times. Sites
 already in the library are backfilled with `npm run embed:backfill`: without
 `--yes` it embeds 50 pending sections without storing them and prints the

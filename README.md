@@ -1281,7 +1281,8 @@ for the rest). The per-site and per-topic pages are not rendered at build time; 
 
 ## Agent API
 
-A read-only, keyed JSON API for scripts and AI agents under `/api/v1/`,
+A read-only, keyed JSON API for scripts and AI agents under `/api/v1/`
+(the MCP server also has a keyless tier, see MCP server),
 described by a hand-written OpenAPI 3.1 spec at `/api/v1/openapi.json` (no key
 needed; `lib/openapi.js`, keep it in step with the routes). The MCP server wraps it.
 
@@ -1528,8 +1529,9 @@ curl -H "Authorization: Bearer $SQRAP_KEY" "https://sqrap.com/api/v1/brief?patte
 `/mcp` (`app/mcp/route.js`, tools in `lib/agent-mcp.js`) is a remote MCP server
 for coding agents: Streamable HTTP, stateless, built on `mcp-handler` 2.x and
 `@modelcontextprotocol/server` 2.x (zod 4). It takes the same API key as the
-Agent API (`Authorization: Bearer <key>`; none or an unknown one answers 401
+Agent API (`Authorization: Bearer <key>`; an unknown or revoked one answers 401
 before any MCP handling) and calls the same reads directly, not over HTTP.
+Without an `Authorization` header it works keyless (below).
 
 | Tool | Does |
 | --- | --- |
@@ -1542,8 +1544,25 @@ before any MCP handling) and calls the same reads directly, not over HTTP.
 | `list_filters` | Every filter value with its count |
 
 Each tool call is charged to the key's daily quota and, when it succeeds,
-counted as `mcp/<tool>` in the weekly usage; `initialize` and `tools/list`
-cost nothing. Results are compact JSON (source `domain` and `sourceUrl`, site
+counted as `mcp/<tool>` in the weekly usage; `initialize`, `tools/list` and
+`prompts/list` cost nothing. The `pick_design` prompt (argument `brief`) walks
+the agent through `find_designs` → `get_site` → crediting the source.
+
+**Keyless tier.** A request with no `Authorization` header may call
+`find_designs`, `search_screens`, `search_sections`, `get_site` and
+`list_filters` (`ANON_TOOLS` in `lib/agent-mcp.js`); `design_brief` and
+`find_similar` need a key (many queries per call, image embeddings). Keyless
+`find_designs` takes a brief of at most 500 characters and no `image`, since
+the brief is embedded through AI Gateway. `chargeAnon` (`lib/agent-quota.js`)
+counts `SQRAP_ANON_DAILY_QUOTA` calls (default 50) per caller address per UTC
+day, keyed on a hash of `clientIp` (the stamped socket peer, never a
+client-sent `X-Forwarded-For`; IPv6 counts per /64), plus
+`SQRAP_ANON_GLOBAL_DAILY_QUOTA` (default 5000) across all keyless callers to cap
+spend. Unlike keyed calls it fails closed: a Redis error, or no Redis on
+Vercel, refuses keyless calls. Over the limit a tool answers "create a free key
+at `<origin>/#/keys` for more". Successful keyless calls count as
+`mcp-anon/<tool>` and never as an active key. `SQRAP_ANON_DAILY_QUOTA=0` turns
+the tier off. Results are compact JSON (source `domain` and `sourceUrl`, site
 name, pattern or section type, palette, theme, image URLs; never `full`/`lg`
 shots), 12 per page by default and at most 24. With `include_images: true`
 up to four of the images are also inlined as WebP, 512px wide and at most
@@ -1551,13 +1570,18 @@ up to four of the images are also inlined as WebP, 512px wide and at most
 credit the source site and point at `/terms`.
 
 ```sh
+claude mcp add --transport http sqrap https://sqrap.com/mcp   # keyless
 claude mcp add --transport http sqrap https://sqrap.com/mcp --header "Authorization: Bearer $SQRAP_KEY"
 npx @modelcontextprotocol/inspector --cli https://sqrap.com/mcp --transport http \
   --header "Authorization: Bearer $SQRAP_KEY" --method tools/list
 ```
 
 Around it: `/agents` (`app/agents/`) is the setup page for Claude Code, Cursor
-and VS Code, linked from About and the API keys dialog; `skills/sqrap/SKILL.md`
+and VS Code (one-click keyless install links, the key as an upgrade, and an
+`AGENTS.md`/`CLAUDE.md` snippet to copy), linked from About and the API keys dialog;
+`/.well-known/mcp.json` (`app/.well-known/mcp.json/route.js`) is the MCP server
+card (endpoint, transport, optional auth, tools and prompts), whose name,
+description and version come from `server.json` — bump the version there; `skills/sqrap/SKILL.md`
 is a Claude Code skill saying when and how to use Sqrap; `/llms.txt`
 (`app/llms.txt/route.js`) describes Sqrap for LLMs and points to the keyless
 design catalog; `server.json` is the MCP

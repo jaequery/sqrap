@@ -2,8 +2,6 @@ import { snapshotAgentUsage } from "../../../../lib/agent-quota";
 import { judgeHealth, lastEvent, queueCounts, recordEvent } from "../../../../lib/db";
 import { embeddingsEnabled } from "../../../../lib/embeddings";
 import { retryPendingPurges } from "../../../../lib/shots";
-import { embedNew } from "../../../../pipeline/embed";
-import { releaseSiglip } from "../../../../lib/siglip";
 import { embedSitesNew } from "../../../../pipeline/embed-sites";
 import { judgeEnabled, styleNew } from "../../../../pipeline/judge/index";
 import { runPipeline } from "../../../../pipeline/run";
@@ -21,8 +19,6 @@ export const maxDuration = 800;
 // 350 s left after the last claim: two sites at once on a small CPU, and a site
 // killed by the limit counts as a crash attempt (3 of them fail it for good).
 const CLAIM_DEADLINE_MS = 450 * 1000;
-const EMBED_LIMIT = 64;
-const EMBED_MS = 60 * 1000;
 const SITE_EMBED_LIMIT = 96;
 const SITE_EMBED_MS = 20 * 1000;
 const STYLE_LIMIT = 8;
@@ -105,12 +101,8 @@ async function cronRun(started, mode, queued) {
   const purges = await retryPendingPurges({ limit: 64, ms: 15 * 1000 }).catch((err) => ({ error: err.message }));
   // Agent API usage (Redis) into agent_usage_weekly: the running and the previous week.
   const agentUsage = await snapshotAgentUsage().catch((err) => ({ error: err.message }));
-  // Image embeddings for find_similar (SigLIP in this function, no API), for
-  // sites approved by earlier runs: a small batch, time-boxed so the pipeline
-  // below keeps its share of the run.
-  const embeddings = await embedNew({ limit: EMBED_LIMIT, signal: AbortSignal.timeout(EMBED_MS), log: console.error }).catch((err) => ({ error: err.message }));
-  // SigLIP's session would otherwise stay in memory next to Chromium.
-  await releaseSiglip();
+  // Image embeddings run in their own cron function (/api/cron/embed): SigLIP
+  // next to two Chromium captures ran this one out of memory.
   // Site text vectors for find_designs: new sites, and sites whose text changed
   // (a new page, styles). Text is cheap and fast, so a short box suffices.
   const siteEmbeddings = embeddingsEnabled()
@@ -128,7 +120,7 @@ async function cronRun(started, mode, queued) {
   const totals = await runPipeline({ ...RUN, ...batch, discover, mode }, { signal: AbortSignal.timeout(claimFor) });
   const judge = await judgeStatus();
   console.log(`cron pipeline (${mode}, ${queued} queued): claimed ${totals.claimed}, captured ${totals.captured}, approved ${totals.approved} in ${Math.round((Date.now() - started) / 1000)}s`);
-  return { mode, queued, discoverSkipped: !discover, ...totals, judge, purges, agentUsage, embeddings, siteEmbeddings, styles, accelerators };
+  return { mode, queued, discoverSkipped: !discover, ...totals, judge, purges, agentUsage, siteEmbeddings, styles, accelerators };
 }
 
 // The judge's health after the run. Without AI credentials the judge is off,

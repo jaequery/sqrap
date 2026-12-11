@@ -1,8 +1,22 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run vercel-build",
-  "crons": [{ "path": "/api/cron/pipeline", "schedule": "*/5 * * * *" }],
+  "crons": [
+    {
+      "path": "/api/cron/pipeline",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/embed",
+      "schedule": "*/5 * * * *"
+    }
+  ],
   "functions": {
-    "app/api/cron/pipeline/route.js": { "memory": 3009 }
+    "app/api/cron/pipeline/route.js": {
+      "memory": 3009
+    },
+    "app/api/cron/embed/route.js": {
+      "memory": 3009
+    }
   }
 }

@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.sqrap/mcp",
   "title": "Sqrap",
-  "description": "Real-website design references: search pages and sections with palettes, themes and screenshots.",
-  "version": "1.0.0",
+  "description": "Free design inspiration from real websites: pages and sections with palettes, themes, screenshots.",
+  "version": "1.1.0",
   "websiteUrl": "https://sqrap.com/agents",
   "repository": {
     "url": "https://github.com/jaequery/sqrap",
@@ -16,14 +16,14 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer <your Sqrap API key>, created at https://sqrap.com/#/keys",
+          "description": "Optional. Bearer <your Sqrap API key>, created free at https://sqrap.com/#/keys, for more calls and every tool; without it the search tools work with a small daily limit",
           "value": "Bearer {sqrap_api_key}",
-          "isRequired": true,
+          "isRequired": false,
           "isSecret": true,
           "variables": {
             "sqrap_api_key": {
               "description": "Your Sqrap API key",
-              "isRequired": true,
+              "isRequired": false,
               "isSecret": true
             }
           }

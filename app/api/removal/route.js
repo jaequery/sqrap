@@ -1,6 +1,8 @@
 import { getDomain } from "tldts";
 import { addOptout, getSiteByDomain, recordEvent } from "../../../lib/db";
+import { revalidatePath } from "next/cache";
 import { purgeSiteShots } from "../../../lib/shots";
+import { sitePath } from "../../../lib/site-pages";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +82,16 @@ export async function POST(request) {
     if (site) await purgeSiteShots(site.id);
   } catch (err) {
     console.error(`removal ${domain}: purge lookup failed: ${err.message}`);
+  }
+  // Drop the cached HTML pages (ISR) that show it: its own page now answers
+  // 404, and the index, industry and pattern pages list it no more.
+  try {
+    revalidatePath(sitePath(domain));
+    revalidatePath("/sites");
+    revalidatePath("/industries/[slug]", "page");
+    revalidatePath("/patterns/[slug]", "page");
+  } catch (err) {
+    console.error(`removal ${domain}: revalidate failed: ${err.message}`);
   }
   return Response.json({ data: { domain, message: `Thanks. ${domain} is hidden from Sqrap while we review your request.` } }, { headers: { "Cache-Control": "no-store" } });
 }

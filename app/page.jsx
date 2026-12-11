@@ -56,7 +56,7 @@ export default function Page() {
           <br />
           <b>The most AI agent friendly design inspiration site on the internet.</b>{" "}
           Give your agent a project brief and sqrap.com, and it picks the design that fits.{" "}
-          <a href="/agents">How it works</a> · <a href="/designs.md">Catalog for agents</a>
+          <a href="/agents">How it works</a> · <a href="/designs.md">Catalog for agents</a> · <a href="/sites">All sites</a>
         </p>
         <div className="toolbar" id="toolbar"></div>
         <section className="view" id="view" aria-live="polite"></section>

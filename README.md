@@ -970,7 +970,26 @@ matching the host, which the admin page's own `fetch` calls do.
 On Vercel, re-capture and re-judge are off: they need the in-process job queue
 and a long-lived browser. Their routes answer 501 and the buttons are disabled
 with that reason; the cron pipeline keeps capturing and judging new sites.
-Approve, reject, edits, deletion, removals, seeds and Stats work everywhere.
+Approve, reject, edits, deletion, removals, seeds, Stats and Bots work everywhere.
+
+### Bots (AI crawler and agent analytics)
+
+The Bots tab (`#/bots`) shows, for the last 30 UTC days, which AI crawlers,
+assistants and agents reached Sqrap and on which surface: `/llms.txt`,
+`/llms-full.txt`, `/designs.md`, `/designs/*.md`, `/sitemap.xml`, `/robots.txt`,
+`/mcp`, `/api/v1/*`, `/.well-known/*` and the HTML pages. It also splits POST
+`/mcp` calls into keyed and anonymous ones and counts MCP clients by the
+`clientInfo.name` they send on `initialize`.
+
+`proxy.js` classifies each request by user agent with the single list in
+`lib/bots.js` (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-User,
+Claude-SearchBot, PerplexityBot, Perplexity-User, Googlebot, Applebot, CCBot,
+Bytespider, meta-externalagent, curl, Python, Node and others) and counts it
+after the response is under way (`waitUntil`). An unlisted browser is "human",
+anything else "other"; browsers on HTML pages are not counted at all. Counters
+are a Redis hash per UTC day (`sqrap:bots:<day>`, 40-day TTL) holding only those
+labels, never a user agent or IP; without Redis they count in the process's
+memory.
 
 | Route | Does |
 | --- | --- |
@@ -979,6 +998,7 @@ Approve, reject, edits, deletion, removals, seeds and Stats work everywhere.
 | `POST /api/admin/sites/<id>/recapture`, `…/rejudge` | queue a job (409 when busy, 501 on Vercel) |
 | `GET /api/admin/jobs` | recent jobs and their state; `available: false` with a `reason` on Vercel |
 | `GET /api/admin/stats?range=day\|month` | sites scraped per UTC day (last 30) or month (last 12) from `events` (distinct sites with `captured`, `capture_failed`, `discovered`, `approved`), totals (all time, today, this month, sites by status) and the 50 most recently scraped sites; the admin's Stats tab (`#/stats`) |
+| `GET /api/admin/bots` | bot and agent hits of the last 30 UTC days per day, per bot and surface, keyed vs anonymous MCP calls and MCP clients (`lib/bots.js`); the admin's Bots tab (`#/bots`) |
 | `POST /api/admin/seeds` | `{ urls }`, one per line, added as `discovered` |
 | `GET/PATCH /api/admin/optouts` | removal requests / `{ domain, status: "approved" \| "dismissed" }` |
 | `GET /api/admin/users?q` | accounts, newest first (at most 200; `q` matches email or name), with `total` and `matched`; never password, session or key hashes |
@@ -1201,9 +1221,68 @@ more (image tiles, sections by type, similarity, briefs) with a key; with one,
 an agent can skip the catalog and send its project brief to `find_designs`
 (see Match a brief), as the `/designs.md` guide tells it.
 
+Entry points for crawlers, AI search and agents:
+
+- `/robots.txt` (`app/robots.txt/route.js`, a route so it can carry comments
+  pointing at `/llms.txt`): every crawler may read everything public, with an
+  explicit `Allow: /` group for the AI crawlers (GPTBot, OAI-SearchBot,
+  ChatGPT-User, ClaudeBot, Claude-User, Claude-SearchBot, PerplexityBot,
+  Perplexity-User, Google-Extended, Applebot-Extended, CCBot, Bytespider,
+  meta-externalagent). Admin, auth, account, likes, boards, operator, cron,
+  clicks and removal APIs are disallowed in every group. Ends with `Sitemap:`.
+- `/sitemap.xml` (`app/sitemap.js`): `/`, `/agents`, `/sites`, `/designs.md`, `/llms.txt`,
+  `/llms-full.txt`, `/terms`, every industry and pattern page with public
+  examples, and per public site its `/sites/<domain>` page and `/designs/<domain>.md`
+  (`sitemapSites` in `lib/agent-catalog.js`: public status, no blocking opt-out),
+  `lastModified` from its latest captured screen. Built at deploy and rebuilt at
+  most hourly; a build without `DATABASE_URL` lists only the fixed pages. One
+  sitemap holds 50,000 URLs: past that, split it with `generateSitemaps`.
+- `/llms.txt` (`app/llms.txt/route.js`, text in `lib/llms.js`) and
+  `/llms-full.txt` (`app/llms-full.txt/route.js`): llms.txt followed by every
+  public design (`fullCatalogMarkdown`), so an agent takes the whole library in
+  one fetch; an hour on the CDN.
+- Markdown by `Accept`: `proxy.js` rewrites `/` to `/index.md` (the llms.txt
+  text) and `/agents` to `/agents.md` (the setup guide, `lib/agents-guide.js`,
+  which the HTML page shares its snippets with) when the request lists
+  `text/markdown` with a q at least that of `text/html`. Browsers keep the HTML.
+  The markdown answers send `Vary: Accept`; Next sets `Vary` on its HTML pages
+  itself. Same facts as the pages, only in markdown (no cloaking).
+
+### Crawlable HTML pages
+
+Every browse view is a hash route, so crawlers and AI search would otherwise
+see one page. These server-rendered pages (`lib/site-pages.js`, `app/_seo/`)
+carry the same public data as real HTML, readable without JavaScript:
+
+- `/sites` (`app/sites/page.jsx`): every public site, industry page and pattern
+  page as links; linked from the home page and the pages' top bar and footer.
+- `/sites/<domain>` (`app/sites/[domain]/page.jsx`): the HTML twin of
+  `/designs/<domain>.md`: the name, a link to the source domain, industry,
+  styles, theme, dominant color, palette, design score and the judge's reasons,
+  each captured page (desktop and mobile `sm` thumbnails) with its sections top
+  to bottom, similar sites, and links to the markdown twin and the interactive
+  view (`/#/app/<id>`). A site id or another spelling of the domain redirects
+  (308) to the stored domain; a site that is not public answers 404.
+- `/industries/<slug>` (e.g. `/industries/food-and-drink`) and
+  `/patterns/<slug>`: page patterns end in `-page` (`/patterns/pricing-page`),
+  section types in `-section` (`/patterns/hero-section`), from
+  `lib/taxonomy.js` without "Other". A short intro and the 24 best-scoring
+  public examples (`sites.quality`), one per site. An unknown slug is a 404; a
+  topic with no public examples renders with `noindex` and stays out of the sitemap.
+
+Each page has its title, description, canonical URL, an `sm` thumbnail as the
+OG image (never `full`/`lg`), `<link rel="alternate" type="text/markdown">` to
+its markdown twin, and JSON-LD (`CreativeWork` with `isBasedOn` the source URL
+for a site, `CollectionPage` for a topic, plus a `BreadcrumbList`). They are
+ISR: rendered on first request and cached (10 minutes for a site page, an hour
+for the rest). The per-site and per-topic pages are not rendered at build time; `/sites`, like the sitemap, is prerendered at build when `DATABASE_URL` is set and lists only the topic pages without it. A removal request
+(`app/api/removal`) revalidates them at once; other moves out of public view
+(an admin rejection, a failed recapture) show within that time.
+
 ## Agent API
 
-A read-only, keyed JSON API for scripts and AI agents under `/api/v1/`,
+A read-only, keyed JSON API for scripts and AI agents under `/api/v1/`
+(the MCP server also has a keyless tier, see MCP server),
 described by a hand-written OpenAPI 3.1 spec at `/api/v1/openapi.json` (no key
 needed; `lib/openapi.js`, keep it in step with the routes). The MCP server wraps it.
 
@@ -1450,8 +1529,9 @@ curl -H "Authorization: Bearer $SQRAP_KEY" "https://sqrap.com/api/v1/brief?patte
 `/mcp` (`app/mcp/route.js`, tools in `lib/agent-mcp.js`) is a remote MCP server
 for coding agents: Streamable HTTP, stateless, built on `mcp-handler` 2.x and
 `@modelcontextprotocol/server` 2.x (zod 4). It takes the same API key as the
-Agent API (`Authorization: Bearer <key>`; none or an unknown one answers 401
+Agent API (`Authorization: Bearer <key>`; an unknown or revoked one answers 401
 before any MCP handling) and calls the same reads directly, not over HTTP.
+Without an `Authorization` header it works keyless (below).
 
 | Tool | Does |
 | --- | --- |
@@ -1464,8 +1544,25 @@ before any MCP handling) and calls the same reads directly, not over HTTP.
 | `list_filters` | Every filter value with its count |
 
 Each tool call is charged to the key's daily quota and, when it succeeds,
-counted as `mcp/<tool>` in the weekly usage; `initialize` and `tools/list`
-cost nothing. Results are compact JSON (source `domain` and `sourceUrl`, site
+counted as `mcp/<tool>` in the weekly usage; `initialize`, `tools/list` and
+`prompts/list` cost nothing. The `pick_design` prompt (argument `brief`) walks
+the agent through `find_designs` → `get_site` → crediting the source.
+
+**Keyless tier.** A request with no `Authorization` header may call
+`find_designs`, `search_screens`, `search_sections`, `get_site` and
+`list_filters` (`ANON_TOOLS` in `lib/agent-mcp.js`); `design_brief` and
+`find_similar` need a key (many queries per call, image embeddings). Keyless
+`find_designs` takes a brief of at most 500 characters and no `image`, since
+the brief is embedded through AI Gateway. `chargeAnon` (`lib/agent-quota.js`)
+counts `SQRAP_ANON_DAILY_QUOTA` calls (default 50) per caller address per UTC
+day, keyed on a hash of `clientIp` (the stamped socket peer, never a
+client-sent `X-Forwarded-For`; IPv6 counts per /64), plus
+`SQRAP_ANON_GLOBAL_DAILY_QUOTA` (default 5000) across all keyless callers to cap
+spend. Unlike keyed calls it fails closed: a Redis error, or no Redis on
+Vercel, refuses keyless calls. Over the limit a tool answers "create a free key
+at `<origin>/#/keys` for more". Successful keyless calls count as
+`mcp-anon/<tool>` and never as an active key. `SQRAP_ANON_DAILY_QUOTA=0` turns
+the tier off. Results are compact JSON (source `domain` and `sourceUrl`, site
 name, pattern or section type, palette, theme, image URLs; never `full`/`lg`
 shots), 12 per page by default and at most 24. With `include_images: true`
 up to four of the images are also inlined as WebP, 512px wide and at most
@@ -1473,13 +1570,18 @@ up to four of the images are also inlined as WebP, 512px wide and at most
 credit the source site and point at `/terms`.
 
 ```sh
+claude mcp add --transport http sqrap https://sqrap.com/mcp   # keyless
 claude mcp add --transport http sqrap https://sqrap.com/mcp --header "Authorization: Bearer $SQRAP_KEY"
 npx @modelcontextprotocol/inspector --cli https://sqrap.com/mcp --transport http \
   --header "Authorization: Bearer $SQRAP_KEY" --method tools/list
 ```
 
 Around it: `/agents` (`app/agents/`) is the setup page for Claude Code, Cursor
-and VS Code, linked from About and the API keys dialog; `skills/sqrap/SKILL.md`
+and VS Code (one-click keyless install links, the key as an upgrade, and an
+`AGENTS.md`/`CLAUDE.md` snippet to copy), linked from About and the API keys dialog;
+`/.well-known/mcp.json` (`app/.well-known/mcp.json/route.js`) is the MCP server
+card (endpoint, transport, optional auth, tools and prompts), whose name,
+description and version come from `server.json` — bump the version there; `skills/sqrap/SKILL.md`
 is a Claude Code skill saying when and how to use Sqrap; `/llms.txt`
 (`app/llms.txt/route.js`) describes Sqrap for LLMs and points to the keyless
 design catalog; `server.json` is the MCP
@@ -1514,17 +1616,21 @@ after verifying the sqrap.com domain.
 - `pipeline/judge/`: the Claude vision judge, tagger and styler (rubric, image prep, output schema, style calibration set); `scripts/judge.js` and `scripts/style-calibration.js` are its CLIs
 - `pipeline/run.js`: the orchestrator (claims, resume, AI budget, logging); `scripts/pipeline.js` and `scripts/pipeline-status.js` are its CLIs
 - `app/admin/`, `app/api/admin/**`: the local admin; `lib/admin.js` (loopback + env guard), `lib/admin-data.js` (its queries and actions), `lib/jobs.js` (in-process job queue)
+- `proxy.js`, `lib/bots.js`: bot and agent analytics (user-agent classification and Redis day counters) behind the admin's Bots tab
+- `lib/redis.js`: the shared Redis REST client behind `lib/agent-quota.js` and `lib/bots.js`
 - `app/api/operator/**`, `lib/operator.js`: the operator API (Bearer `SQRAP_INGEST_TOKEN`, else 404) for adding sites and reading their pipeline state remotely; it reuses `lib/admin-data.js`
 - `app/api/removal/route.js`: public removal requests
 - `app/terms/page.jsx`: the terms for agents and API use
 - `app/mcp/route.js`, `lib/agent-mcp.js`, `app/agents/`, `skills/sqrap/`, `app/llms.txt/route.js`, `server.json`: the MCP server, its setup page, the Claude Code skill, llms.txt and the MCP Registry entry (see MCP server)
 - `app/designs.md/route.js`, `app/designs/[ref]/route.js`, `lib/agent-catalog.js`, `lib/claim.js`: the keyless markdown design catalog for agents and Sqrap's claim (see Design catalog for agents)
+- `app/robots.txt/route.js`, `app/sitemap.js`, `app/llms.txt/route.js`, `app/llms-full.txt/route.js`, `lib/llms.js`, `proxy.js`, `app/index.md/route.js`, `app/agents.md/route.js`, `lib/agents-guide.js`: robots.txt, the sitemap, llms.txt and markdown by Accept for crawlers and agents (see Design catalog for agents)
 - `app/api/auth/**`, `lib/auth.js`: accounts (see Accounts) and API keys
 - `app/api/likes/**`: saved designs and the Liked view's data (see Saved designs)
 - `app/api/boards/**`, `lib/boards.js`: boards and public board links (see Boards)
 - `lib/embeddings.js`, `lib/embed-model.js`, `pipeline/embed.js`, `scripts/backfill-embeddings.js`, `app/api/similar/route.js`: image embeddings, find_similar and the browse UI's More like this (see Similarity search)
 - `pipeline/embed-sites.js`, `scripts/backfill-site-embeddings.js`, `app/api/v1/match/route.js`: site text embeddings and find_designs (see Match a brief)
 - `app/api/v1/**`, `lib/agent-api.js`, `lib/agent-quota.js`, `lib/openapi.js`, `app/api/account/keys/**`: the agent API, its quota and usage counters, its OpenAPI spec and key management (see Agent API)
+- `app/sites/**`, `app/industries/[slug]`, `app/patterns/[slug]`, `app/_seo/`, `lib/site-pages.js`: the crawlable HTML pages per site, industry and pattern (see Crawlable HTML pages)
 - `next.config.mjs`: stamps each request with its real socket address for the admin guard and the rate limit
 - `lib/sqrap.js`: hash routing, search and filters, fetching from the API, infinite scroll, rendering and the lightbox
 

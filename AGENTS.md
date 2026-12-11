@@ -16,7 +16,7 @@ browsing stays open. Signed-in users can save sites and pages to their Liked vie
 (`#/liked`, README "Saved designs") and collect them in named boards with optional public links (`#/boards`, README "Boards"). Anyone can open "More like this" on a section or
 home-page screen (`#/similar/<id>`, README "Similarity search"). Signed-in users can
 create API keys for the agent API (README "Agent API"). Agents without a key read the
-markdown design catalog at `/designs.md` (README "Design catalog for agents").
+markdown design catalog at `/designs.md`, or everything at once at `/llms-full.txt` (README "Design catalog for agents").
 
 ## Commands
 
@@ -45,7 +45,9 @@ markdown design catalog at `/designs.md` (README "Design catalog for agents").
 - To tell a loopback caller from a remote one (admin guard, rate limits), read the `x-sqrap-peer` header that `next.config.mjs` stamps from the socket; never trust `X-Forwarded-For`, because Next only fills it when the client did not send one.
 - Accounts are hand-rolled in `lib/auth.js` and `app/api/auth/*` (scrypt, hashed server-side sessions, Google via code + PKCE). Auth routes must require a JSON content type for mutations and must not echo whether an email exists on sign-in. `#/signin` and `#/signup` open the auth dialog over the current view.
 - The agent API (`app/api/v1`, and the MCP server at `app/mcp` with its tools in `lib/agent-mcp.js`) checks the bearer key and charges the quota through `agentResponse` in `lib/agent-api.js`; a new endpoint or MCP tool must go through it (or call `chargeCall` before and `recordUsage` after a success, from `lib/agent-quota.js`) so it is counted, must never hand out `full`/`lg` images, and must be added to the OpenAPI spec in `lib/openapi.js`. No per-call Postgres writes: counters live in Redis.
-- All view state lives in the URL hash (`#/apps`, `#/screens`, `#/app/<id>`, `#/similar/<id>`, `#/liked` with query filters). Unknown routes and values fall back to the browse view.
+- Crawler and agent entry points (`/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms-full.txt`, markdown for `Accept: text/markdown` on `/` and `/agents` via `proxy.js`) list only public, non-opted-out sites and must give bots the same facts as the HTML pages (no cloaking). The crawlable HTML pages (`/sites`, `/sites/<domain>`, `/industries/<slug>`, `/patterns/<slug>`, README "Crawlable HTML pages") read through `lib/site-pages.js`, use only `sm` shots, and stay ISR with `generateStaticParams` returning `[]` so `next build` needs no database. A new public page goes into `app/sitemap.js`; a new private API path goes into the `PRIVATE` list in `app/robots.txt/route.js`.
+- Bot and agent analytics: `lib/bots.js` is the single list of known bots, MCP clients and counted surfaces; `proxy.js` records hits with `event.waitUntil` so it never delays a response. Store only those labels (never a raw user agent, client name or IP), and add a new agent surface to `SURFACES`/`surfaceOf` there.
+- All interactive view state lives in the URL hash (`#/apps`, `#/screens`, `#/app/<id>`, `#/similar/<id>`, `#/liked` with query filters). Unknown routes and values fall back to the browse view.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

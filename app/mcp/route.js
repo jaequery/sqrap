@@ -1,6 +1,6 @@
 import { createMcpHandler } from "mcp-handler";
 import { requireKey } from "../../lib/agent-api";
-import { publicOrigin } from "../../lib/auth";
+import { clientIp, publicOrigin } from "../../lib/auth";
 import { INSTRUCTIONS, SERVER_INFO, registerTools } from "../../lib/agent-mcp";
 
 export const dynamic = "force-dynamic";
@@ -8,13 +8,22 @@ export const maxDuration = 60;
 
 const handler = createMcpHandler(registerTools, { serverInfo: SERVER_INFO, instructions: INSTRUCTIONS });
 
-// The remote MCP server (Streamable HTTP, stateless). Every request needs a
-// Sqrap API key as a bearer token; the tools charge its quota per call
-// (lib/agent-mcp.js).
+// The remote MCP server (Streamable HTTP, stateless). A request with no
+// Authorization header is keyless: it may call the read-only tools in
+// ANON_TOOLS (lib/agent-mcp.js) within a small daily quota per caller address
+// (clientIp: the socket peer stamped by next.config.mjs, never a client-sent
+// X-Forwarded-For). A request that sends Authorization needs a valid Sqrap API
+// key (else 401, never a silent downgrade to keyless) and the tools charge that
+// key's quota per call.
 async function mcp(request) {
+  const origin = publicOrigin(request);
+  if (!request.headers.has("authorization")) {
+    request.auth = { token: "anonymous", clientId: "anonymous", scopes: [], extra: { anonIp: clientIp(request.headers), origin } };
+    return handler(request);
+  }
   const { key, response } = await requireKey(request);
   if (!key) return response;
-  request.auth = { token: key.id, clientId: key.id, scopes: [], extra: { keyId: key.id, origin: publicOrigin(request) } };
+  request.auth = { token: key.id, clientId: key.id, scopes: [], extra: { keyId: key.id, origin } };
   return handler(request);
 }
 

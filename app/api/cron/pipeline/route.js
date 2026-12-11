@@ -3,6 +3,7 @@ import { judgeHealth, lastEvent, queueCounts, recordEvent } from "../../../../li
 import { embeddingsEnabled } from "../../../../lib/embeddings";
 import { retryPendingPurges } from "../../../../lib/shots";
 import { embedNew } from "../../../../pipeline/embed";
+import { releaseSiglip } from "../../../../lib/siglip";
 import { embedSitesNew } from "../../../../pipeline/embed-sites";
 import { judgeEnabled, styleNew } from "../../../../pipeline/judge/index";
 import { runPipeline } from "../../../../pipeline/run";
@@ -108,6 +109,8 @@ async function cronRun(started, mode, queued) {
   // sites approved by earlier runs: a small batch, time-boxed so the pipeline
   // below keeps its share of the run.
   const embeddings = await embedNew({ limit: EMBED_LIMIT, signal: AbortSignal.timeout(EMBED_MS), log: console.error }).catch((err) => ({ error: err.message }));
+  // SigLIP's session would otherwise stay in memory next to Chromium.
+  await releaseSiglip();
   // Site text vectors for find_designs: new sites, and sites whose text changed
   // (a new page, styles). Text is cheap and fast, so a short box suffices.
   const siteEmbeddings = embeddingsEnabled()

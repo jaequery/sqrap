@@ -1230,8 +1230,9 @@ Entry points for crawlers, AI search and agents:
   Perplexity-User, Google-Extended, Applebot-Extended, CCBot, Bytespider,
   meta-externalagent). Admin, auth, account, likes, boards, operator, cron,
   clicks and removal APIs are disallowed in every group. Ends with `Sitemap:`.
-- `/sitemap.xml` (`app/sitemap.js`): `/`, `/agents`, `/designs.md`, `/llms.txt`,
-  `/llms-full.txt`, `/terms` and one `/designs/<domain>.md` per public site
+- `/sitemap.xml` (`app/sitemap.js`): `/`, `/agents`, `/sites`, `/designs.md`, `/llms.txt`,
+  `/llms-full.txt`, `/terms`, every industry and pattern page with public
+  examples, and per public site its `/sites/<domain>` page and `/designs/<domain>.md`
   (`sitemapSites` in `lib/agent-catalog.js`: public status, no blocking opt-out),
   `lastModified` from its latest captured screen. Built at deploy and rebuilt at
   most hourly; a build without `DATABASE_URL` lists only the fixed pages. One
@@ -1246,6 +1247,37 @@ Entry points for crawlers, AI search and agents:
   `text/markdown` with a q at least that of `text/html`. Browsers keep the HTML.
   The markdown answers send `Vary: Accept`; Next sets `Vary` on its HTML pages
   itself. Same facts as the pages, only in markdown (no cloaking).
+
+### Crawlable HTML pages
+
+Every browse view is a hash route, so crawlers and AI search would otherwise
+see one page. These server-rendered pages (`lib/site-pages.js`, `app/_seo/`)
+carry the same public data as real HTML, readable without JavaScript:
+
+- `/sites` (`app/sites/page.jsx`): every public site, industry page and pattern
+  page as links; linked from the home page and the pages' top bar and footer.
+- `/sites/<domain>` (`app/sites/[domain]/page.jsx`): the HTML twin of
+  `/designs/<domain>.md`: the name, a link to the source domain, industry,
+  styles, theme, dominant color, palette, design score and the judge's reasons,
+  each captured page (desktop and mobile `sm` thumbnails) with its sections top
+  to bottom, similar sites, and links to the markdown twin and the interactive
+  view (`/#/app/<id>`). A site id or another spelling of the domain redirects
+  (308) to the stored domain; a site that is not public answers 404.
+- `/industries/<slug>` (e.g. `/industries/food-and-drink`) and
+  `/patterns/<slug>`: page patterns end in `-page` (`/patterns/pricing-page`),
+  section types in `-section` (`/patterns/hero-section`), from
+  `lib/taxonomy.js` without "Other". A short intro and the 24 best-scoring
+  public examples (`sites.quality`), one per site. An unknown slug is a 404; a
+  topic with no public examples renders with `noindex` and stays out of the sitemap.
+
+Each page has its title, description, canonical URL, an `sm` thumbnail as the
+OG image (never `full`/`lg`), `<link rel="alternate" type="text/markdown">` to
+its markdown twin, and JSON-LD (`CreativeWork` with `isBasedOn` the source URL
+for a site, `CollectionPage` for a topic, plus a `BreadcrumbList`). They are
+ISR: rendered on first request and cached (10 minutes for a site page, an hour
+for the rest). The per-site and per-topic pages are not rendered at build time; `/sites`, like the sitemap, is prerendered at build when `DATABASE_URL` is set and lists only the topic pages without it. A removal request
+(`app/api/removal`) revalidates them at once; other moves out of public view
+(an admin rejection, a failed recapture) show within that time.
 
 ## Agent API
 
@@ -1598,6 +1630,7 @@ after verifying the sqrap.com domain.
 - `lib/embeddings.js`, `lib/embed-model.js`, `pipeline/embed.js`, `scripts/backfill-embeddings.js`, `app/api/similar/route.js`: image embeddings, find_similar and the browse UI's More like this (see Similarity search)
 - `pipeline/embed-sites.js`, `scripts/backfill-site-embeddings.js`, `app/api/v1/match/route.js`: site text embeddings and find_designs (see Match a brief)
 - `app/api/v1/**`, `lib/agent-api.js`, `lib/agent-quota.js`, `lib/openapi.js`, `app/api/account/keys/**`: the agent API, its quota and usage counters, its OpenAPI spec and key management (see Agent API)
+- `app/sites/**`, `app/industries/[slug]`, `app/patterns/[slug]`, `app/_seo/`, `lib/site-pages.js`: the crawlable HTML pages per site, industry and pattern (see Crawlable HTML pages)
 - `next.config.mjs`: stamps each request with its real socket address for the admin guard and the rate limit
 - `lib/sqrap.js`: hash routing, search and filters, fetching from the API, infinite scroll, rendering and the lightbox
 

@@ -359,6 +359,9 @@ a.accel-badge:hover { background: var(--surface); }
 .code-head .chip:hover { background: var(--surface); }
 .code-block pre { margin: 0; padding: 16px 18px; border-radius: var(--r-lg); background: var(--chip); color: var(--ink); overflow-x: auto; }
 .doc .code-block code { padding: 0; background: none; border-radius: 0; font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0; }
+/* One-click MCP installs (/agents): outlined link chips in a row. */
+.doc .install-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.doc .install-links a { text-decoration: none; }
 @media (max-width: 640px) {
   .doc h1 { font-size: 36px; }
 }

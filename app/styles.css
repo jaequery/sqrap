@@ -406,7 +406,7 @@ a.card .cap { display: block; }
 ul.site-facts { margin-bottom: 0; padding: 0; list-style: none; }
 .site-facts a.chip-outline:hover { background: var(--surface); }
 .site-source { margin: 14px 0 0; color: var(--mute); font-size: 17px; }
-.site-source a, .seo-page-sub a, .attribution-note a, .tagline a, .empty .link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.site-source a, .seo-page-sub a, .attribution-note a, .seo-intro a, .empty .link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .palette { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 20px 0 0; color: var(--ink-2); font-size: 14.5px; font-variant-numeric: tabular-nums; }
 .palette-c { display: inline-flex; align-items: center; gap: 6px; }
 .site-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 28px 0 0; }
@@ -436,7 +436,7 @@ ul.site-facts { margin-bottom: 0; padding: 0; list-style: none; }
 .seo-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 1100px; margin: 0 auto; padding: 0; list-style: none; }
 .seo-links a { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: var(--r-pill); background: var(--chip); font-size: 15px; }
 .seo-links a:hover { background: var(--surface-2); }
-.seo-links small { margin-left: 4px; color: var(--faint); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.seo-links small { margin-left: 8px; color: var(--faint); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .seo-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 22px; }
 .seo-sites li { padding: 6px 0; border-bottom: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seo-sites a { display: inline; height: auto; padding: 0; background: none; font-weight: 500; }
@@ -449,10 +449,8 @@ ul.site-facts { margin-bottom: 0; padding: 0; list-style: none; }
   .seo-sections { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .site-head h1 { font-size: 36px; }
   .seo-shots { gap: 12px; }
   .seo-sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .group-title { margin: 56px 0 28px; font-size: 24px; }
 }
 
 /* ---------- Lightbox ---------- */

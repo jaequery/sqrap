@@ -13,12 +13,14 @@ export const dynamicParams = true;
 // None at build time, so `next build` needs no database.
 export const generateStaticParams = async () => [];
 
-const load = cache(async (ref) => sitePageData(decodeURIComponent(ref)));
+// Next has already decoded the segment.
+const load = cache(async (ref) => sitePageData(ref));
 
 const describe = (s) => {
   const bits = [s.industry && `${s.industry} website`, s.style.length && `${s.style.map(styleLabel).join(" and ").toLowerCase()} style`, s.theme && `${s.theme} theme`].filter(Boolean);
-  const pages = s.pages.map((p) => p.pattern).filter(Boolean);
-  return `Design of ${s.domain}${bits.length ? `: ${bits.join(", ")}` : ""}. ${pages.length} captured page${pages.length === 1 ? "" : "s"}${pages.length ? ` (${[...new Set(pages)].slice(0, 6).join(", ")})` : ""} with every section top to bottom, palette and design score, on Sqrap.`;
+  const n = s.pages.length;
+  const patterns = [...new Set(s.pages.map((p) => p.pattern).filter(Boolean))];
+  return `Design of ${s.domain}${bits.length ? `: ${bits.join(", ")}` : ""}. ${n} captured page${n === 1 ? "" : "s"}${patterns.length ? ` (${patterns.slice(0, 6).join(", ")})` : ""} with every section top to bottom, palette and design score, on Sqrap.`;
 };
 
 export async function generateMetadata({ params }) {
@@ -33,6 +35,8 @@ export async function generateMetadata({ params }) {
     alternates: { canonical: path, types: { "text/markdown": `/designs/${s.domain}.md` } },
     openGraph: { title, description, type: "article", url: path, siteName: "Sqrap", ...(og ? { images: [{ url: og, alt: `Home page of ${s.domain}` }] } : {}) },
     twitter: { card: "summary_large_image", title, description },
+    // A public site with no captured page yet is too thin to index.
+    ...(s.pages.length ? {} : { robots: { index: false } }),
   };
 }
 
@@ -40,7 +44,7 @@ export default async function SitePage({ params }) {
   const ref = (await params).domain;
   const s = await load(ref);
   if (!s) notFound();
-  if (decodeURIComponent(ref) !== s.canonical) permanentRedirect(sitePath(s.canonical));
+  if (ref !== s.canonical) permanentRedirect(sitePath(s.canonical));
 
   const path = sitePath(s.domain);
   const crumbs = [{ name: "Sqrap", path: "/" }, { name: "Sites", path: "/sites" }, { name: s.name, path }];
@@ -76,7 +80,7 @@ export default async function SitePage({ params }) {
           {s.score != null && <li><span className="chip">Design score {s.score}/10</span></li>}
         </ul>
         {s.palette.length > 0 && (
-          <p className="palette" aria-label={`Palette: ${s.palette.join(", ")}`}>
+          <p className="palette"><span className="sr-only">Palette: </span>
             {s.palette.map((c) => <span key={c} className="palette-c"><span className="swatch" style={{ background: c }} aria-hidden="true" />{c}</span>)}
           </p>
         )}

@@ -30,7 +30,7 @@ export default async function SitesIndex() {
   const crumbs = [{ name: "Sqrap", path: "/" }, { name: "Sites", path: "/sites" }];
   const topicList = (list) => (
     <ul className="seo-links">
-      {list.map((t) => <li key={t.path}><a href={t.path}>{t.kind === "industry" ? t.value : t.title.replace(/ design examples$/, "")}</a>{t.count ? <small> {t.count}</small> : null}</li>)}
+      {list.map((t) => <li key={t.path}><a href={t.path}>{t.kind === "industry" ? t.value : t.title.replace(/ design examples$/, "")}{t.count ? <small>{t.count}</small> : null}</a></li>)}
     </ul>
   );
   return (
@@ -38,7 +38,7 @@ export default async function SitesIndex() {
       <JsonLd data={[{ "@context": "https://schema.org", "@type": "CollectionPage", name: "All sites on Sqrap", url: `${SITE}/sites`, description: DESCRIPTION }, breadcrumbLd(crumbs)]} />
       <header className="site-head">
         <h1>All sites</h1>
-        <p className="tagline">{DESCRIPTION} Agents can read the same library as markdown at <a href="/designs.md">/designs.md</a>.</p>
+        <p className="tagline seo-intro">{DESCRIPTION} Agents can read the same library as markdown at <a href="/designs.md">/designs.md</a>.</p>
       </header>
 
       <h2 id="industries" className="group-title">By industry</h2>

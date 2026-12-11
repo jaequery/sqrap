@@ -84,9 +84,11 @@ export async function POST(request) {
     console.error(`removal ${domain}: purge lookup failed: ${err.message}`);
   }
   // Drop the cached HTML pages (ISR) that show it: its own page now answers
-  // 404, and the index, industry and pattern pages list it no more.
+  // 404, and the index, industry and pattern pages and the other site pages'
+  // Similar sites list it no more (each re-renders on its next visit).
   try {
     revalidatePath(sitePath(domain));
+    revalidatePath("/sites/[domain]", "page");
     revalidatePath("/sites");
     revalidatePath("/industries/[slug]", "page");
     revalidatePath("/patterns/[slug]", "page");

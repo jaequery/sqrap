@@ -40,9 +40,10 @@ export default async function sitemap() {
   if (sites.length > room) console.warn(`sitemap: ${sites.length} public sites, over the ${MAX_URLS} URL limit; split it with generateSitemaps`);
   return [
     ...head,
+    // The HTML page only once the site has a captured page (it is noindex before).
     ...sites.slice(0, room).flatMap((s) => [
-      { url: `${SITE}${sitePath(s.domain)}`, lastModified: date(s.captured_at), changeFrequency: "weekly", priority: 0.7 },
+      s.pages && { url: `${SITE}${sitePath(s.domain)}`, lastModified: date(s.captured_at), changeFrequency: "weekly", priority: 0.7 },
       { url: `${SITE}/designs/${encodeURIComponent(s.domain)}.md`, lastModified: date(s.captured_at), changeFrequency: "weekly", priority: 0.6 },
-    ]),
+    ].filter(Boolean)),
   ];
 }

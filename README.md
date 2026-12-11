@@ -1275,7 +1275,7 @@ OG image (never `full`/`lg`), `<link rel="alternate" type="text/markdown">` to
 its markdown twin, and JSON-LD (`CreativeWork` with `isBasedOn` the source URL
 for a site, `CollectionPage` for a topic, plus a `BreadcrumbList`). They are
 ISR: rendered on first request and cached (10 minutes for a site page, an hour
-for the rest), with no database read at build time. A removal request
+for the rest). The per-site and per-topic pages are not rendered at build time; `/sites`, like the sitemap, is prerendered at build when `DATABASE_URL` is set and lists only the topic pages without it. A removal request
 (`app/api/removal`) revalidates them at once; other moves out of public view
 (an admin rejection, a failed recapture) show within that time.
 

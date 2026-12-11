@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { INDUSTRIES, PAGE_PATTERNS, SECTION_TYPES } from "../../lib/taxonomy";
 
 // The admin (local, or a signed-in admin account; lib/admin.js). View state lives in the hash: #/queue, #/discovered,
-// #/approved, #/rejected, #/removals, #/clicks, #/stats, #/seeds, #/users and #/site/<id>; anything else
+// #/approved, #/rejected, #/removals, #/clicks, #/stats, #/bots, #/seeds, #/users and #/site/<id>; anything else
 // falls back to the queue. Data comes from app/api/admin/**.
 const TABS = [
   ["queue", "Queue"], ["discovered", "Discovered"], ["approved", "Approved"], ["rejected", "Rejected"],
-  ["removals", "Removal requests"], ["clicks", "Most clicked"], ["stats", "Stats"], ["seeds", "Add seeds"], ["users", "Users"],
+  ["removals", "Removal requests"], ["clicks", "Most clicked"], ["stats", "Stats"], ["bots", "Bots"], ["seeds", "Add seeds"], ["users", "Users"],
 ];
 
 function readHash() {
@@ -116,6 +116,7 @@ export default function Admin() {
           : route.view === "removals" ? <Removals {...ctx} />
           : route.view === "clicks" ? <Clicks {...ctx} />
           : route.view === "stats" ? <Stats {...ctx} />
+          : route.view === "bots" ? <Bots {...ctx} />
           : route.view === "seeds" ? <Seeds {...ctx} />
           : route.view === "users" ? <Users {...ctx} />
           : <SiteList tab={route.view} {...ctx} />}
@@ -531,6 +532,78 @@ function Stats({ tick }) {
             </table>
           )}
         </>
+      )}
+    </>
+  );
+}
+
+// AI crawlers, assistants and agents of the last 30 UTC days (lib/bots.js).
+function Bots({ tick }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setError(null);
+    api("bots").then((d) => live && setData(d), (err) => live && setError(err.message));
+    return () => { live = false; };
+  }, [tick]);
+
+  if (error) return <p className="admin-notice error">{error}</p>;
+  if (!data) return <p className="mute">Loading…</p>;
+  const sum = (k) => data.days.reduce((n, d) => n + d[k], 0);
+  const max = Math.max(1, ...data.days.map((d) => Math.max(d.bots, d.other)));
+  const agents = data.byBot.filter((b) => b.kind !== "human" && b.kind !== "other");
+  const stats = [
+    ["Bot and agent hits", sum("bots")],
+    ["Distinct bots", agents.length],
+    ["MCP calls with a key", data.mcp.keyed],
+    ["MCP calls without a key", data.mcp.anon],
+  ];
+  return (
+    <>
+      <dl className="admin-stats">
+        {stats.map(([label, n]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}
+      </dl>
+      <section className="admin-card">
+        <div className="admin-chart-head">
+          <h3>Hits per day, last {data.days.length} days</h3>
+          <span className="admin-legend"><i className="captured" /> known bots and agents {sum("bots")} <i className="failed" /> other {sum("other")}</span>
+        </div>
+        <div className="admin-chart day" role="img" aria-label={`Bot and agent hits per day: ${data.days.map((d) => `${bucketLabel(d.day, "day")} ${d.bots}`).join(", ")}`}>
+          {data.days.map((d, i) => (
+            <div className="col" key={d.day} title={`${bucketLabel(d.day, "day", true)}: ${d.bots} bots and agents, ${d.other} other`}>
+              <div className="bars">
+                <span className="bar captured" style={{ height: `${(d.bots / max) * 100}%` }} />
+                <span className="bar failed" style={{ height: `${(d.other / max) * 100}%` }} />
+              </div>
+              <span className="label">{i % 5 === 0 || i === data.days.length - 1 ? bucketLabel(d.day, "day") : ""}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mute admin-chart-note">UTC days. Browsers on HTML pages are not counted; browsers on the agent surfaces show as Human. No user agent or IP is stored, only the bot it matched.{data.backend === "memory" ? " Counting in this process's memory: no Redis is configured." : ""}</p>
+      </section>
+      <h2 className="admin-subtitle">Per bot and surface</h2>
+      {!data.byBot.length ? <div className="empty"><h2>No bot hits yet</h2><div>Requests from AI crawlers and agents to /llms.txt, /designs.md, /mcp, /api/v1 and the pages show up here.</div></div> : (
+        <table className="admin-table">
+          <thead><tr><th>Bot</th><th>Kind</th><th>Total</th>{data.surfaces.map((s) => <th key={s}>{s === "html" ? "HTML pages" : s}</th>)}</tr></thead>
+          <tbody>
+            {data.byBot.map((b) => (
+              <tr key={b.id}>
+                <td>{b.label}</td>
+                <td className="mute">{b.kind}</td>
+                <td>{b.total}</td>
+                {data.surfaces.map((s) => <td key={s} className={b.surfaces[s] ? undefined : "mute"}>{b.surfaces[s] || "—"}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <h2 className="admin-subtitle">MCP clients</h2>
+      {!data.clients.length ? <p className="mute">No MCP client has initialized a session yet.</p> : (
+        <table className="admin-table">
+          <thead><tr><th>Client (clientInfo.name)</th><th>Initialize calls</th></tr></thead>
+          <tbody>{data.clients.map((c) => <tr key={c.id}><td>{c.id}</td><td>{c.calls}</td></tr>)}</tbody>
+        </table>
       )}
     </>
   );

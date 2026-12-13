@@ -30,6 +30,13 @@ export const judgeModel = () => {
   const m = (process.env.SQRAP_JUDGE_MODEL ?? process.env.JETHRO_JUDGE_MODEL) || "claude-sonnet-5-5";
   return viaGateway() ? toGatewayId(m) : toAnthropicId(m);
 };
+// The cheaper model for the high-volume helper calls (page and section tags,
+// styles): Claude Haiku 5.5 unless SQRAP_HELPER_MODEL names another. The judge
+// itself, whose score decides what is public, stays on judgeModel().
+export const helperModel = () => {
+  const m = process.env.SQRAP_HELPER_MODEL || "claude-haiku-5-5";
+  return viaGateway() ? toGatewayId(m) : toAnthropicId(m);
+};
 export const minQuality = () => {
   const n = Number(process.env.SQRAP_MIN_QUALITY ?? process.env.JETHRO_MIN_QUALITY);
   return Number.isFinite(n) && n > 0 ? n : 7;
@@ -48,7 +55,7 @@ const FALLBACK_MODELS = new Set(["claude-sonnet-5-5", "claude-opus-5-5", "claude
 // $ per million tokens: input, output. Cache writes cost 1.25x input, reads 0.1x.
 const PRICES = {
   "claude-sonnet-5-5": [2, 10], "claude-sonnet-5": [2, 10], "claude-opus-5-5": [4, 20],
-  "claude-opus-5": [5, 25], "claude-haiku-4-5": [1, 5], "claude-fable-5-1": [10, 50],
+  "claude-opus-5": [5, 25], "claude-haiku-5-5": [0.1, 0.5], "claude-haiku-4-5": [1, 5], "claude-fable-5-1": [10, 50],
 };
 
 export class JudgeDisabled extends Error {
@@ -88,8 +95,7 @@ function addUsage(total, u) {
 // Sends one request whose answer must be JSON matching `schema`, validates it
 // with `validate`, and retries once on an invalid answer. Throws SchemaError
 // after the second invalid answer; API errors propagate after the SDK's retries.
-async function ask({ system, content, schema, validate, effort, usage }) {
-  const model = judgeModel();
+async function ask({ system, content, schema, validate, effort, usage, model = judgeModel() }) {
   // The server-side fallback beta is Anthropic-only; the gateway routes on its own.
   const fallback = !viaGateway() && FALLBACK_MODELS.has(model);
   let lastError;
@@ -267,7 +273,7 @@ export async function tagSite(siteOrId, { dryRun = false } = {}) {
         content.push({ type: "text", text: `Section ${ids[i]} (${s.platform})` }, await imageBlock(s.sm_path || s.img_path));
       }
       content.push({ type: "text", text: batch.length ? "Tag this page and each section." : "Tag this page. There are no section crops, so return an empty sections list." });
-      const tags = await ask({ system: TAG_SYSTEM, content, schema: TAG_SCHEMA, validate: (t) => validateTags(t, ids), effort: "low", usage });
+      const tags = await ask({ system: TAG_SYSTEM, content, schema: TAG_SCHEMA, validate: (t) => validateTags(t, ids), effort: "low", usage, model: helperModel() });
       patterns.push(tags.pattern);
       for (const { id, type } of tags.sections) types.set(batch[ids.indexOf(id)].id, type);
     }
@@ -283,9 +289,9 @@ export async function tagSite(siteOrId, { dryRun = false } = {}) {
     result.push({ path: page.path, pattern, sections: Object.fromEntries(types) });
   }
 
-  const cost = costOf(usage);
+  const cost = costOf(usage, helperModel());
   if (!dryRun) await reindexSite(site.id);
-  if (!dryRun) await recordEvent(site.id, "tagged", { pages: result.length, sections: result.reduce((n, p) => n + Object.keys(p.sections).length, 0), model: judgeModel(), usage, cost });
+  if (!dryRun) await recordEvent(site.id, "tagged", { pages: result.length, sections: result.reduce((n, p) => n + Object.keys(p.sections).length, 0), model: helperModel(), usage, cost });
   return { pages: result, usage, cost };
 }
 
@@ -306,7 +312,7 @@ export async function styleSite(siteOrId, { dryRun = false } = {}) {
   const { page, screens } = await homeScreens(site.id);
   const usage = {};
   const failed = async (error, detail) => {
-    const cost = costOf(usage);
+    const cost = costOf(usage, helperModel());
     if (!dryRun) {
       await run("UPDATE sites SET style_attempts = style_attempts + 1 WHERE id = @id", { id: site.id });
       await recordEvent(site.id, "style_failed", { ...detail, usage, cost });
@@ -321,22 +327,22 @@ export async function styleSite(siteOrId, { dryRun = false } = {}) {
     const content = await foldBlocks(screens);
     const task = "Tag this site's style.";
     content.push({ type: "text", text: judgeUserText({ domain: site.domain, title: page.title, hasDesktop: !!screens.desktop, hasMobile: !!screens.mobile, task }) });
-    ({ styles } = await ask({ system: STYLE_SYSTEM, content, schema: STYLE_SCHEMA, validate: validateStyle, effort: "low", usage }));
+    ({ styles } = await ask({ system: STYLE_SYSTEM, content, schema: STYLE_SCHEMA, validate: validateStyle, effort: "low", usage, model: helperModel() }));
   } catch (err) {
-    if (err instanceof SchemaError) return failed(err.message, { code: "schema", message: err.message, model: judgeModel() });
+    if (err instanceof SchemaError) return failed(err.message, { code: "schema", message: err.message, model: helperModel() });
     // A request the API refuses for this site (a 400 or 413 for its images) is
     // a failed attempt too, so the batch gives up on it; credentials, rate
     // limits and outages are not the site's fault.
     if (!dryRun && err.status >= 400 && err.status < 500 && ![401, 402, 403, 408, 429].includes(err.status)) {
       await run("UPDATE sites SET style_attempts = style_attempts + 1 WHERE id = @id", { id: site.id });
     }
-    if (!dryRun) await recordEvent(site.id, "style_error", { message: String(err.message).slice(0, 500), status: err.status ?? null, model: judgeModel(), usage, cost: costOf(usage) });
+    if (!dryRun) await recordEvent(site.id, "style_error", { message: String(err.message).slice(0, 500), status: err.status ?? null, model: helperModel(), usage, cost: costOf(usage, helperModel()) });
     throw err;
   }
-  const cost = costOf(usage);
+  const cost = costOf(usage, helperModel());
   if (!dryRun) {
     await run("UPDATE sites SET style = @styles, styled_at = @now, style_attempts = 0 WHERE id = @id", { styles, now: new Date().toISOString(), id: site.id });
-    await recordEvent(site.id, "styled", { styles, model: judgeModel(), usage, cost });
+    await recordEvent(site.id, "styled", { styles, model: helperModel(), usage, cost });
   }
   return { site, styles, usage, cost };
 }

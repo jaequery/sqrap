@@ -1,5 +1,5 @@
 import { snapshotAgentUsage } from "../../../../lib/agent-quota";
-import { judgeHealth, lastEvent, queueCounts, recordEvent } from "../../../../lib/db";
+import { addAiSpend, aiSpendToday, judgeHealth, lastEvent, queueCounts, recordEvent } from "../../../../lib/db";
 import { embeddingsEnabled } from "../../../../lib/embeddings";
 import { retryPendingPurges } from "../../../../lib/shots";
 import { embedSitesNew } from "../../../../pipeline/embed-sites";
@@ -35,6 +35,13 @@ const ACCEL_EVERY_MS = 24 * 60 * 60 * 1000;
 // Below it, a tick runs only if the last run started NORMAL_EVERY_MS ago, so
 // vercel.json's 5-minute schedule keeps the usual 30-minute pace.
 const BACKLOG_AT = 100;
+// Claude spend per UTC day (judge on Sonnet, styles and tags on Haiku), in USD.
+// Once reached, runs skip styling and the pipeline until the next day, so a
+// big capture backlog drains at a known cost. SQRAP_AI_DAILY_USD overrides it.
+const AI_DAILY_USD = () => {
+  const n = Number(process.env.SQRAP_AI_DAILY_USD);
+  return Number.isFinite(n) && n >= 0 ? n : 10;
+};
 const NORMAL_EVERY_MS = 28 * 60 * 1000;
 
 // Each run: pull a few new sites from the galleries (time-boxed, so a slow
@@ -44,11 +51,12 @@ const NORMAL_EVERY_MS = 28 * 60 * 1000;
 // local `npm run pipeline`) never doubles up.
 //
 // normal: one site at a time (a function has no GPU and little CPU, so a page
-// takes about a minute), claiming for 5 minutes. backlog: two at a time in the
-// one shared browser, claiming until the deadline. Not three: each capture
-// holds full-page screenshots (2880 px wide at 2x) and their decoded pixels
-// next to Chromium in the function's 3 GB, and an out-of-memory kill counts as
-// a crash attempt on every site in flight. Failed sites are re-queued only in
+// takes about a minute), claiming for 5 minutes. backlog: also one at a time,
+// claiming until the deadline. Not two: each capture holds full-page
+// screenshots (2880 px wide at 2x) and their decoded pixels next to Chromium in
+// the function's 3 GB, two at once were killed for running out of memory
+// several times an hour, and a kill counts as a crash attempt on every site in
+// flight. Failed sites are re-queued only in
 // normal mode: at a run every 5 minutes a briefly unreachable site would spend
 // its 3 attempts within a quarter of an hour.
 const RUN = {
@@ -57,7 +65,8 @@ const RUN = {
 };
 const MODES = {
   normal: { limit: 6, concurrency: 1, maxJudge: 18, retryFailed: true, claimMs: 300 * 1000 },
-  backlog: { limit: 16, concurrency: 2, maxJudge: 48, retryFailed: false, claimMs: Infinity },
+  // One site at a time: two Chromium captures at once ran the function out of memory.
+  backlog: { limit: 16, concurrency: 1, maxJudge: 48, retryFailed: false, claimMs: Infinity },
 };
 
 // A run in progress in this instance. Fluid compute can hand an overlapping
@@ -87,6 +96,10 @@ export async function GET(request) {
       if (last && started - Date.parse(last.at) < NORMAL_EVERY_MS) {
         return Response.json({ data: { mode, queued, skipped: `last run started at ${last.at}` } }, noStore);
       }
+    }
+    const spent = await aiSpendToday();
+    if (spent >= AI_DAILY_USD()) {
+      return Response.json({ data: { mode, queued, skipped: `AI budget for today used: $${spent.toFixed(2)} of $${AI_DAILY_USD()}` } }, noStore);
     }
     await recordEvent(null, "cron_pipeline", { mode, queued });
     return Response.json({ data: await cronRun(started, mode, queued) }, noStore);
@@ -118,6 +131,7 @@ async function cronRun(started, mode, queued) {
   const claimFor = Math.max(0, Math.min(claimMs, started + CLAIM_DEADLINE_MS - Date.now()));
   const discover = mode === "normal";
   const totals = await runPipeline({ ...RUN, ...batch, discover, mode }, { signal: AbortSignal.timeout(claimFor) });
+  await addAiSpend((totals.cost || 0) + (styles.cost || 0)).catch((err) => console.error(`could not record AI spend: ${err.message}`));
   const judge = await judgeStatus();
   console.log(`cron pipeline (${mode}, ${queued} queued): claimed ${totals.claimed}, captured ${totals.captured}, approved ${totals.approved} in ${Math.round((Date.now() - started) / 1000)}s`);
   return { mode, queued, discoverSkipped: !discover, ...totals, judge, purges, agentUsage, siteEmbeddings, styles, accelerators };

@@ -776,6 +776,10 @@ npm run pipeline:status                       # sites per status and the last 10
 | `--prune-rejected` | off | delete a rejected site's screenshots |
 | `--watch` | off | repeat on an interval, e.g. `6h` |
 | `--dry-run` | off | print the queue and exit |
+| `--domains` | off | comma-separated sites to seed, re-queue if failed, and work on exclusively |
+| `--file` | off | the same, one URL per line (`#` comments ignored) |
+| `--headed` | off | show the browser window |
+| `--channel` | Playwright's Chromium | an installed browser instead: `chrome`, `chrome-beta` or `msedge` |
 
 Each run works on unfinished approved sites first, then captured sites waiting
 for the judge, then discovered sites. Judging a site reserves three AI calls
@@ -859,6 +863,38 @@ function logs and `events`. A bad capture counts as a capture attempt, so a
 site whose captures keep failing is retried at most 3 times.
 Change the batch in `app/api/cron/pipeline/route.js` and the schedule in
 `vercel.json`.
+
+### Capture sites that block datacenter browsers
+
+Some sites put a bot check (Cloudflare's "Just a moment…" page, a 403 or 429)
+in front of Vercel's datacenter IPs and headless Chromium while their
+robots.txt allows crawling. Writing products are the usual case: Medium and
+publications on it, and others in `seeds/writing-products.txt`. The cron then
+fails them as `blocked`. An honest browser on a normal connection may get
+through, so run those sites from a desktop machine:
+
+```sh
+npm run capture:probe -- --file seeds/writing-products.txt              # outcome per site, writes nothing
+npm run pipeline -- --file seeds/writing-products.txt --headed --channel chrome
+npm run pipeline -- --domains medium.com,uxdesign.cc --headed --channel chrome
+```
+
+`--domains`/`--file` seeds the listed sites that are not stored yet (source
+`manual`), puts the failed ones back in the queue with a fresh attempt count,
+and claims only those sites. They then go through capture, judge, subpages and
+tags as usual, and approved ones become public. `--headed --channel chrome`
+drives the installed Google Chrome in a visible window. Without `DATABASE_URL`
+the probe skips the opt-out table. With it, the probe reports `optout`,
+`robots_disallowed`, `blocked`, `timeout`, `redirected_offsite`, `error` or
+`ok` for each site, and `--shots dir` saves each reachable site's first fold
+as `<domain>-lg.webp` for a look.
+
+The rules stay the same everywhere. The browser keeps Sqrap's normal user
+agent, which ends in `SqrapBot/1.0`. robots.txt and the `optouts` table are
+checked before every page. Capture waits up to 15 seconds for a challenge
+page to clear on its own and never clicks it. Sqrap uses no stealth plugins,
+fingerprint spoofing, CAPTCHA solving or proxies. A site that still blocks an
+honest browser stays `failed` with `last_error = 'blocked'` and is skipped.
 
 ## Browse the library
 

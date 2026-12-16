@@ -25,11 +25,18 @@ export const VIEWPORTS = {
 
 let launching = null;
 let headed = false;
+let channel;
 
 let ownSignals = false;
 
 export function setHeaded(value) {
   headed = !!value;
+}
+
+// A locally installed browser instead of Playwright's Chromium, e.g. "chrome"
+// for Google Chrome (Playwright's `channel`). Same user agent and settings either way.
+export function setChannel(value) {
+  channel = value || undefined;
 }
 
 // By default Playwright closes the browser on Ctrl-C. A caller that handles
@@ -53,7 +60,7 @@ async function serverlessChromium() {
 
 export function getBrowser() {
   const signals = ownSignals ? { handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false } : {};
-  launching ??= serverlessChromium().then((opts) => chromium.launch({ headless: !headed, ...signals, ...opts })).catch((err) => {
+  launching ??= serverlessChromium().then((opts) => chromium.launch({ headless: !headed, channel, ...signals, ...opts })).catch((err) => {
     launching = null;
     throw err;
   });

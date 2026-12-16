@@ -600,6 +600,39 @@ images change). It honors robots.txt and opt-outs, loads one page at a time,
 and takes `--domain` and `--limit` (default 100 a run). On a Worker, run
 `--apply` only against a Neon branch or a local database.
 
+### Section layout outlines
+
+After the sections are cut, `outlineSections` in `pipeline/sections.js` measures
+each one on the same loaded page and stores the result in `sections.outline`
+(JSONB, migration 021): the column count of the section's main row and what each
+column holds (text, image, video, form, card), whether a headline sits above that
+row, the headline's alignment (from where its lines sit), the height in CSS px,
+and its main elements: headline, subcopy, CTA count, picture-sized images,
+videos, logos in a logo row, and cards (three or more alike siblings). A
+measurement that fails leaves `outline` null and never fails the capture.
+
+`lib/outline.js` renders it as one line, with the section's type (which the
+judge may refine) first, e.g. `hero: 2 columns, text left / image right,
+left-aligned, ~720px tall; headline, subcopy, 2 CTAs, 1 image`. A section
+without an outline still gets its type and height. Agents get `outline` and the
+`layout` line on section records, and `layout` (the page's sections top to
+bottom, each `{ sectionId, type, line, sm, fullUrl }`) on screen records, match
+results and design briefs (REST and MCP, `Outline` in the OpenAPI spec; keyless
+MCP calls get no `fullUrl`). `/designs/<domain>.md` lists each page's layout and
+`/llms-full.txt` each site's main page's, one numbered line per section with its
+small crop only (keyless surfaces never link full-size images).
+
+`npm run outline:check -- stripe.com notion.com spiegel.de --out <dir>` prints
+the lines for live pages without a database and writes each section's crop to
+`<dir>`, to check a change to `pipeline/sections.js` against the pictures.
+Sections captured before outlines existed have none until their page is captured
+again. `npm run outline:backfill` lists them (a dry run); `-- --apply` loads each
+page again at its viewport, prepared like a capture, measures the stored section
+boxes and writes only the outlines (no images change). It honors robots.txt and
+opt-outs, loads one page at a time, and takes `--domain` and `--limit` (default
+100 screens a run). On a Worker, run `--apply` only against a Neon branch or a
+local database.
+
 ### Clean up wrapped captures (backfill)
 
 Chromium draws at most 8192 device px per screenshot and repeats the page from

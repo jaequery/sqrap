@@ -39,8 +39,12 @@ Zero counts mean references are not captured yet; never invent them.
 It works without a key: `find_designs` (brief at most 500 characters, no
 image), `search_screens`, `search_sections`, `get_site` and `list_filters`
 answer keyless with a small daily limit per address. A free key from
-https://sqrap.com/#/keys raises the limit and unlocks `design_brief` and
-`find_similar`.
+https://sqrap.com/#/keys raises the limit, unlocks `design_brief` and
+`find_similar`, and adds full-page images: with a key every result also has
+`fullUrl` (the whole page, or a section's full-size crop) and `lgUrl`, and each
+`find_designs` result a `line` (`<site name> — <page URL> — <full-page image
+URL>`). When you hand references to another agent or a designer, forward those
+lines word for word.
 
 1. **Call `find_designs` first, with the project's context, instead of
    browsing.** Write the brief from what you know about the project (README,

@@ -2,15 +2,20 @@
 // Usage: npm run pipeline -- [--discover] [--sources galleries,search] [--limit 25]
 //        [--concurrency 3] [--max-judge 100] [--recapture-older-than 90d]
 //        [--retry-failed] [--prune-rejected] [--watch 6h] [--dry-run]
+//        [--domains a.com,b.com | --file seeds.txt] [--headed] [--channel chrome]
+// --domains/--file seed the listed sites (manual), re-queue failed ones and work
+// on those only; with --headed and --channel chrome that is the desktop run for
+// sites that block datacenter browsers (README "Capture sites that block datacenter browsers").
 // Ctrl-C once stops claiming and lets in-flight sites finish; twice quits now.
 import "./env.js";
 import { parseArgs } from "node:util";
-import { setOwnSignals } from "../pipeline/browser.js";
+import { setChannel, setHeaded, setOwnSignals } from "../pipeline/browser.js";
 import { closeBrowser } from "../pipeline/capture.js";
 import { SOURCES } from "../pipeline/discover/index.js";
+import { readSeedFile } from "../pipeline/discover/seeds.js";
 import { DEFAULTS, parseDuration, runPipeline } from "../pipeline/run.js";
 
-const USAGE = "usage: npm run pipeline -- [--discover] [--sources galleries,search] [--limit N] [--concurrency C] [--max-judge N] [--recapture-older-than 90d] [--retry-failed] [--prune-rejected] [--watch 6h] [--dry-run]";
+const USAGE = "usage: npm run pipeline -- [--discover] [--sources galleries,search] [--limit N] [--concurrency C] [--max-judge N] [--recapture-older-than 90d] [--retry-failed] [--prune-rejected] [--watch 6h] [--dry-run] [--domains a.com,b.com | --file seeds.txt] [--headed] [--channel chrome]";
 
 let values;
 try {
@@ -27,6 +32,10 @@ try {
       "prune-rejected": { type: "boolean", default: false },
       watch: { type: "string" },
       "dry-run": { type: "boolean", default: false },
+      domains: { type: "string" },
+      file: { type: "string" },
+      headed: { type: "boolean", default: false },
+      channel: { type: "string" },
     },
   }));
 } catch (err) {
@@ -48,6 +57,23 @@ const sources = values.sources.split(",").map((s) => s.trim()).filter(Boolean);
 const unknown = sources.filter((s) => !SOURCES.includes(s));
 if (unknown.length) fail(`unknown --sources ${unknown.join(", ")} (use ${SOURCES.join(", ")})`);
 
+let domains = null;
+if (values.domains !== undefined || values.file !== undefined) {
+  domains = (values.domains ?? "").split(",").map((d) => d.trim()).filter(Boolean);
+  if (values.file) {
+    try {
+      domains.push(...readSeedFile(values.file));
+    } catch (err) {
+      fail(`cannot read --file ${values.file}: ${err.message}`);
+    }
+  }
+  if (!domains.length) fail("--domains/--file list no sites");
+  if (values.discover) fail("--discover cannot be combined with --domains/--file");
+}
+// Playwright's own Chromium, or an installed browser by channel name.
+const CHANNELS = ["chrome", "chrome-beta", "msedge"];
+if (values.channel !== undefined && !CHANNELS.includes(values.channel)) fail(`unknown --channel ${values.channel} (use ${CHANNELS.join(", ")})`);
+
 const recapture = values["recapture-older-than"];
 const watch = values.watch;
 const options = {
@@ -61,11 +87,14 @@ const options = {
   retryFailed: values["retry-failed"],
   pruneRejected: values["prune-rejected"],
   dryRun: values["dry-run"],
+  domains,
 };
 const interval = watch ? parseDuration(watch) ?? fail(`bad --watch ${watch} (e.g. 6h)`) : null;
 
 // The pipeline closes the browser itself, after in-flight sites finish.
 setOwnSignals(true);
+setHeaded(values.headed);
+setChannel(values.channel);
 const controller = new AbortController();
 let signals = 0;
 const onSignal = async (name) => {

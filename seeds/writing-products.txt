@@ -1,0 +1,50 @@
+# Writing and publishing products, plus well-known public publications on them.
+# Load with `npm run seed -- --file seeds/writing-products.txt`, or capture them from a
+# desktop machine with `npm run pipeline -- --file seeds/writing-products.txt --headed`
+# (README "Capture sites that block datacenter browsers").
+# Sites are stored per registrable domain, so a publication on a platform subdomain
+# (staff.tumblr.com, x.substack.com, x.hashnode.dev) folds into the platform itself:
+# only custom domains and public-suffix hosts (*.bearblog.dev) are listed separately.
+
+# Medium
+https://medium.com
+https://uxdesign.cc
+
+# Substack
+https://substack.com
+https://www.lennysnewsletter.com
+https://www.astralcodexten.com
+https://www.slowboring.com
+
+# Ghost
+https://ghost.org
+https://www.platformer.news
+https://www.404media.co
+
+# Bear Blog
+https://bearblog.dev
+https://herman.bearblog.dev
+
+# Beehiiv
+https://www.beehiiv.com
+https://www.milkroad.com
+
+# Buttondown
+https://buttondown.com
+
+# Write.as
+https://write.as
+
+# Hashnode
+https://hashnode.com
+
+# Mirror
+https://mirror.xyz
+
+# Tumblr
+https://www.tumblr.com
+
+# WordPress.com
+https://wordpress.com
+https://longreads.com
+https://ma.tt

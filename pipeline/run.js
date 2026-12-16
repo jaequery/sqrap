@@ -8,12 +8,13 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   claimSite, dataDir, deletePage, getSite, isOptedOut, listPages, moveSite, queueCounts, recordEvent,
-  requeueFailed, requeueOldCaptures, resetStaleClaims, setSiteStatus, statusCounts,
+  requeueDomains, requeueFailed, requeueOldCaptures, resetStaleClaims, setSiteStatus, statusCounts,
 } from "../lib/db.js";
 import { reindexSite } from "../lib/search.js";
 import { purgeSiteShots, removeShots, removeSiteShots, shotsDir } from "../lib/shots.js";
 import { captureHome, captureSubpages, closeBrowser } from "./capture.js";
-import { discover } from "./discover/index.js";
+import { addCandidate, discover } from "./discover/index.js";
+import { normalizeCandidate } from "./discover/normalize.js";
 import { judgeEnabled, judgeSite, styleSite, tagSite } from "./judge/index.js";
 
 const STALE_MS = 30 * 60 * 1000; // a transient status untouched this long belongs to a dead run
@@ -24,7 +25,7 @@ const MAX_ATTEMPTS = 3;
 export const DEFAULTS = {
   discover: false, sources: ["galleries", "search"], discoverLimit: 200,
   limit: 25, concurrency: 3, maxJudge: 100, subpages: 8, discoverMs: null,
-  recaptureOlderThan: null, retryFailed: false, pruneRejected: false, dryRun: false,
+  recaptureOlderThan: null, retryFailed: false, pruneRejected: false, dryRun: false, domains: null,
 };
 
 // "90d", "6h", "30m", "45s" -> milliseconds; null when unparseable.
@@ -111,6 +112,7 @@ export async function runPipeline(options = {}, { signal } = {}) {
     log(`waiting: ${q.capture} to capture, ${q.judge} to judge, ${q.finish} approved to finish`);
     log(`by status: ${Object.entries(await statusCounts()).map(([s, n]) => `${s} ${n}`).join(", ") || "no sites"}`);
     if (opts.discover) log(`would discover from ${opts.sources.join(", ")} first`);
+    if (opts.domains) log(`would seed ${opts.domains.length} listed sites, re-queue the failed ones and work on those only`);
     if (!judgeOn) log("no AI credentials: sites would only be captured");
     return totals;
   }
@@ -136,6 +138,13 @@ export async function runPipeline(options = {}, { signal } = {}) {
     const before = new Date(Date.now() - opts.recaptureOlderThan).toISOString();
     const rows = await requeueOldCaptures(before, opts.limit);
     log(`re-queued ${rows.length} approved sites captured before ${before.slice(0, 10)}`, { event: "recapture", count: rows.length });
+  }
+
+  // --domains: seed the listed sites, give failed ones a fresh start, work on those only.
+  let focus = null;
+  if (opts.domains) {
+    focus = await focusOn(opts.domains, log);
+    if (!focus.length) log("none of the listed sites can be captured");
   }
 
   if (opts.discover && !signal?.aborted) {
@@ -181,17 +190,17 @@ export async function runPipeline(options = {}, { signal } = {}) {
   // waiting for the judge, then discovered sites.
   async function nextJob() {
     if (take(1)) {
-      const site = await claimSite("finish", { exclude: seen });
+      const site = await claimSite("finish", { exclude: seen, domains: focus });
       if (site) return { kind: "finish", site };
       give(1);
     }
     if (take(3)) {
-      const site = await claimSite("judge", { exclude: seen });
+      const site = await claimSite("judge", { exclude: seen, domains: focus });
       if (site) return { kind: "judge", site };
       give(3);
     }
     for (;;) {
-      const site = await claimSite("capture", { exclude: seen });
+      const site = await claimSite("capture", { exclude: seen, domains: focus });
       if (!site) return null;
       if (!(await isOptedOut(site.domain))) return { kind: "capture", site };
       // Opted out after it was discovered: never load it.
@@ -389,6 +398,25 @@ export async function runPipeline(options = {}, { signal } = {}) {
   await recordEvent(null, "pipeline_finished", { run: runId, pid: process.pid, ...totals });
   log(summaryTable(totals), { event: "summary", totals });
   return totals;
+}
+
+// Seeds the sites behind `inputs` (URLs or domains) that are not stored yet, as
+// manual seeds, and re-queues the failed ones. Returns their domains; refused
+// inputs (opted out, a gallery, not a URL) are logged and left out.
+async function focusOn(inputs, log) {
+  const domains = [];
+  for (const input of inputs) {
+    const url = /^https?:\/\//i.test(input) ? input : `https://${input}`;
+    const norm = await normalizeCandidate(url);
+    if (norm.refused) {
+      log(`skip ${input}: ${norm.refused}`, { event: "focus_refused", input });
+      continue;
+    }
+    if ((await addCandidate({ url, sourceRef: "cli" }, "manual")) === "inserted") log(`seeded ${norm.domain}`, { domain: norm.domain, event: "seeded" });
+    if (!domains.includes(norm.domain)) domains.push(norm.domain);
+  }
+  for (const r of await requeueDomains(domains)) log(`re-queued failed ${r.domain}`, { domain: r.domain, event: "requeued" });
+  return domains;
 }
 
 const STOP_LABELS = { interrupted: "interrupted", limit: "reached --limit", low_disk: "low disk space", queue_empty: "queue empty" };

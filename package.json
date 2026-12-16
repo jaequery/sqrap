@@ -25,6 +25,8 @@
     "embed:sites": "node scripts/backfill-site-embeddings.js",
     "dedupe-sections": "node scripts/dedupe-sections.js",
     "tokens:backfill": "node scripts/backfill-tokens.js",
+    "outline:backfill": "node scripts/backfill-outline.js",
+    "outline:check": "node scripts/check-outline.js",
     "accelerators:sync": "node scripts/accelerators-sync.js",
     "yc:sync": "node scripts/accelerators-sync.js"
   },

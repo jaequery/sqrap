@@ -576,6 +576,30 @@ mobile, cut top-down. Rows go into `pages`, `screens`, `sections` and
 `agent_images`. Opted-out domains and URLs disallowed by robots.txt are skipped and
 logged in `events`.
 
+### Design tokens
+
+While a page is loaded for capture, `pipeline/tokens.js` measures its design
+tokens from the live DOM's computed styles, per platform, and stores them in
+`screens.tokens` (JSONB, migration 020): heading and body fonts; size, weight,
+line height and letter spacing of the first h1 (else the largest text near the
+top), h2 and h3 and of the body text; the most common vertical gaps (48px and up
+for sections, below for blocks); the content max-width; the column count of the
+main grid and flex rows; button, card and input radii; the primary (most used
+filled, first-fold buttons counting double) and secondary button styles; and the
+in-text link color and underline. A measurement that fails leaves `tokens` null
+and never fails the capture.
+
+Agents get them as `tokens` on screen records and match results (REST and MCP,
+`Tokens` in the OpenAPI spec) and as a one-line `Tokens:` summary in
+`/designs.md`, `/designs/<domain>.md` and `/llms-full.txt` (`lib/tokens.js`).
+
+Pages captured before tokens existed have none until they are captured again.
+`npm run tokens:backfill` lists them (a dry run); `-- --apply` loads each page
+again at its viewport, prepared like a capture, and writes only the tokens (no
+images change). It honors robots.txt and opt-outs, loads one page at a time,
+and takes `--domain` and `--limit` (default 100 a run). On a Worker, run
+`--apply` only against a Neon branch or a local database.
+
 ### Clean up wrapped captures (backfill)
 
 Chromium draws at most 8192 device px per screenshot and repeats the page from
@@ -1204,15 +1228,17 @@ Any agent that can fetch a URL can pick a design for a project, with no API key
 
 - `/designs.md` (`app/designs.md/route.js`): the public sites as markdown, 24 a
   page (`?page=`), each with its tagline, industry, styles, theme, dominant
-  color, palette, captured page patterns, design score, source URL, an `sm`
+  color, palette, a `Tokens` line (design tokens of that page, see Design
+  tokens), captured page patterns, design score, source URL, an `sm`
   thumbnail (of a page matching `theme`/`color`/`platform` when set, else the cover) and a link to its own page; filters `q`, `industry`, `style`,
   `theme`, `pattern`, `platform`, `color`, `country`; a short guide to
   matching a brief to a design; and every filter value with its count. An
   unknown value answers 400 with the valid ones.
 - `/designs/<domain or id>.md` (`app/designs/[ref]/route.js`): one public site
   with the judge's home-page scores and reasons, and each captured desktop page
-  (mobile when there is none) with its theme, palette, sections top to bottom
-  and an `sm` thumbnail. 404 when the site is not public.
+  (mobile when there is none) with its theme, palette, `Tokens` lines for the
+  page on desktop and mobile, sections top to bottom and an `sm` thumbnail. 404
+  when the site is not public.
 
 Both are the browse API's public data (only public sites, never `full`/`lg`
 shots), cached on the CDN for a minute (so a removal shows within it), and

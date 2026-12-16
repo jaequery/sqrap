@@ -721,6 +721,33 @@ existed, or whose style call failed) get one from `npm run judge -- --style-only
 or from the cron route, which styles up to 8 per run; a site whose answer is
 outside `STYLES` 3 times is left alone.
 
+### Imagery and hero
+
+Every page also gets its image treatment, from `IMAGERY` in `lib/taxonomy.js`:
+one primary value (`photography`, `illustration`, `3d`, `product-ui` or
+`type-only`), up to two secondary ones, and a one-sentence description of what
+the top of the page shows (`heroImage`, e.g. "dashboard screenshot on a tilted
+laptop"), so a designer agent reproduces the kind of visuals a reference uses
+instead of flat gradients. They are stored on `pages` (`imagery`,
+`imagery_secondary`, `hero_image`, migration `022`). New pages get them from
+the Haiku tag call (`tagSite`: the first batch, which sees the page's `-lg`
+shot, answers them along with the pattern; an answer outside `IMAGERY` leaves
+the page for the backfill rather than failing the tags). Pages tagged before
+that get them from `labelPageImagery`: one Haiku call per page with its
+existing desktop (else mobile) `-lg` shot, no new capture. The cron route
+labels up to 12 such pages per run (at most 45 seconds, public sites' home
+pages first) and adds the cost to `ai_spend`, so the backfill stops with
+everything else once `SQRAP_AI_DAILY_USD` is reached; `npm run judge --
+--imagery-only` does the same from a desktop. A page whose answer is outside
+`IMAGERY` 3 times (`imagery_attempts`) is left alone.
+
+Agents get `imagery: { primary, secondary }` and `heroImage` on every screen
+and page (null until labeled), an `imagery` filter (primary or secondary) on
+the REST lists, `/match`, the MCP search tools, `find_designs` and
+`/designs.md`, counts in `/api/v1/filters` and `list_filters`, and
+`- Imagery:` / `- Hero:` lines in `/designs/<domain>.md`, `/designs.md` and
+`/llms-full.txt`.
+
 ```sh
 npm run judge -- stripe.com                    # judge one site (id or domain), tag it if approved
 npm run judge -- --dry-run stripe.com          # print the judgement as JSON, write nothing
@@ -728,6 +755,7 @@ npm run judge -- --all-captured --limit 15     # every site with status 'capture
 npm run judge -- --retag <siteId|domain>       # re-run tagging only
 npm run judge -- --style-only                  # style every public site without a style (--limit N)
 npm run judge -- --style-only stripe.com --dry-run  # print a site's styles, write nothing
+npm run judge -- --imagery-only                # label imagery and hero of public pages with none (--limit N)
 npm run style:calibrate                        # agreement with the hand-labelled sites
 ```
 
@@ -841,6 +869,7 @@ waiting for their home capture:
   nothing, unless the last run started at least 28 minutes ago (the
   `cron_pipeline` event), so a run still starts about every 30 minutes. A run
   styles up to 8 public sites that have no style yet (for at most a minute),
+  labels the imagery of up to 12 pages that have none (at most 45 seconds),
   pulls up to 15 new sites from the galleries (for at most 90 seconds), then
   takes up to 6 sites, one at a time and with at most 4 subpages each, through
   the pipeline. It stops claiming after 5 minutes.
@@ -1394,7 +1423,7 @@ needed; `lib/openapi.js`, keep it in step with the routes). The MCP server wraps
 | `POST /api/v1/similar` | The same for an uploaded screenshot (body `image/*` or multipart field `image`, at most 2 MB; counts as 5 calls) |
 
 Lists take `q`, `platform`, `pattern`, `section`, `industry`, `color`, `theme`,
-`style`, `country`, `limit` (1 to 100) and `cursor` (the previous page's `next`); a filter
+`style`, `imagery`, `country`, `limit` (1 to 100) and `cursor` (the previous page's `next`); a filter
 value outside `lib/taxonomy.js` answers 400. Only public sites (the same rule
 as the browser API, so never rejected or opted-out ones) come back. Every record
 carries the source `domain` and `sourceUrl`; screens add `palette`, `dominant`,

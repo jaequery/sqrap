@@ -1342,8 +1342,14 @@ carries the source `domain` and `sourceUrl`; screens add `palette`, `dominant`,
 `theme` and `color`; sections add their `position` on the page; sites add
 `style` and `homePageJudge`, the judge's six scores and up to three reasons, which judge only
 the home page's first screens. `topOfPageOnly: true` marks images that show only
-the top of the page. Images are only the agent tiles and the small `sm`
-thumbnails, never the full-page or large shots. Successful reads send
+the top of the page. Images are the agent tiles and the small `sm`
+thumbnails, plus, because every call carries a key, `fullUrl` (the whole page,
+`<page>-<platform>-full.webp`) and `lgUrl` (the large first screen) on each
+screen and the section's own full-size crop as `fullUrl` on each section
+(versioned like the other links, null when the shot does not exist). They link
+`/shots`, which serves only public, non-opted-out sites and 404s for any other.
+The keyless surfaces (`/designs.md`, `/designs/<domain>.md`, `/llms-full.txt`,
+keyless MCP) stay `sm` only. Successful reads send
 `Cache-Control: s-maxage=300` with `Vary: Authorization`. Vercel's CDN never
 caches a request that carries `Authorization`, so every call through it reaches
 the key check and the quota; a caller's own shared proxy may still replay a
@@ -1508,8 +1514,12 @@ How it ranks:
 
 The response has `items` (each with its source `domain` and `sourceUrl`,
 `match` 0..1, the raw `signals`, page pattern or section type, theme,
-palette, the site's `style` and `industry`, and agent tile or `sm` image URLs,
-never `full`/`lg`; sites carry the `page` that stands for them),
+palette, the site's `style` and `industry`, agent tile or `sm` image URLs and
+`fullUrl`/`lgUrl`; sites carry the `page` that stands for them, with its
+`fullUrl`/`lgUrl`), each item's forwardable `line` (`<site name> — <page URL> —
+<full-page image URL>`, which a scout agent passes word for word to the agent
+that designs; a section's line links its full-size crop, and the image falls
+back to the large or small one when the full shot is missing),
 `impliedFilters` (taxonomy values the brief names, matched by word and a short
 list of synonyms, for the agent to refine with), `rankedBy` (this call's
 weights) and `about`. Only public sites come back (opt-outs honored).
@@ -1600,8 +1610,12 @@ Vercel, refuses keyless calls. Over the limit a tool answers "create a free key
 at `<origin>/#/keys` for more". Successful keyless calls count as
 `mcp-anon/<tool>` and never as an active key. `SQRAP_ANON_DAILY_QUOTA=0` turns
 the tier off. Results are compact JSON (source `domain` and `sourceUrl`, site
-name, pattern or section type, palette, theme, image URLs; never `full`/`lg`
-shots), 12 per page by default and at most 24. With `include_images: true`
+name, pattern or section type, palette, theme, image URLs), 12 per page by
+default and at most 24. A keyed call also gets `fullUrl`/`lgUrl` (a section's
+full-size crop as `fullUrl`) on `find_designs`, `search_screens`,
+`search_sections`, `get_site`, `find_similar` and `design_brief` results, and
+each `find_designs` result its forwardable `line`; a keyless call never gets
+them (only agent tiles and `sm`), and inlined images always come from those. With `include_images: true`
 up to four of the images are also inlined as WebP, 512px wide and at most
 1024px tall. Tool descriptions and the server instructions ask the agent to
 credit the source site and point at `/terms`.

@@ -13,6 +13,7 @@
     "accelerators": "node scripts/accelerators.js",
     "seed": "node scripts/seed.js",
     "capture": "node scripts/capture.js",
+    "capture:probe": "node scripts/capture-probe.js",
     "judge": "node scripts/judge.js",
     "style:calibrate": "node scripts/style-calibration.js",
     "pipeline": "node scripts/pipeline.js",

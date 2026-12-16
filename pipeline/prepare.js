@@ -43,7 +43,7 @@ export class Blocked extends Error {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const CHALLENGE_WAIT_MS = 15000;
-const CHALLENGE_TITLE = /^(just a moment|attention required|access denied|verifying you are human)/i;
+const CHALLENGE_TITLE = /^(just a moment|attention required|access denied|verifying you are human|checking your browser)/i;
 
 // Why a loaded page is a bot check or a refusal rather than the site, or null.
 // `res` is the navigation's Playwright response; Cloudflare marks its challenge

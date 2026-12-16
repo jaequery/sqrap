@@ -54,6 +54,7 @@ function siteOf(input) {
   }
 }
 
+const PROBE_TIMEOUT_MS = 150000;
 const checkOptouts = !!process.env.DATABASE_URL;
 setHeaded(values.headed);
 setChannel(values.channel);
@@ -64,7 +65,9 @@ const seen = new Set();
 for (const input of inputs) {
   const site = siteOf(input);
   if (!site) {
-    results.push({ input, outcome: "error", detail: "not an http(s) URL with a registrable domain" });
+    const row = { input, outcome: "error", detail: "not an http(s) URL with a registrable domain" };
+    results.push(row);
+    if (!values.json) console.log(`${input.padEnd(28)} ${row.outcome.padEnd(18)} ${row.detail}`);
     continue;
   }
   if (seen.has(site.domain)) continue;
@@ -77,7 +80,12 @@ for (const input of inputs) {
     } else if (!(await robotsAllows(site.url))) {
       Object.assign(row, { outcome: "robots_disallowed", detail: "robots.txt disallows SqrapBot from /" });
     } else {
-      const shot = await shoot(site, site.url, "desktop");
+      // shoot() closes its context after 120s; a call that still never settles must not stall the list.
+      let timer;
+      const deadline = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Object.assign(new Error(`no answer after ${PROBE_TIMEOUT_MS / 1000}s`), { code: "timeout" })), PROBE_TIMEOUT_MS);
+      });
+      const shot = await Promise.race([shoot(site, site.url, "desktop"), deadline]).finally(() => clearTimeout(timer));
       Object.assign(row, { outcome: "ok", detail: `"${shot.title}" at ${shot.finalUrl}` });
       if (values.shots) {
         // The first fold, as the -lg thumbnail is cut (1200×750).

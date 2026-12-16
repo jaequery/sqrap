@@ -2,7 +2,9 @@
 // home-page folds and moves it to approved, rejected or failed (bad_capture);
 // tagSite gives every page of an approved site a page pattern and every section
 // crop a section type; styleSite gives the site 1 or 2 visual styles from the
-// same two folds and writes nothing else. All write through lib/db.js and log
+// same two folds and writes nothing else; labelPageImagery gives one page its
+// image treatment and hero description, for pages tagged before the tag call
+// returned them. All write through lib/db.js and log
 // token usage as events.
 import Anthropic from "@anthropic-ai/sdk";
 import { getVercelOidcToken } from "@vercel/oidc";
@@ -12,8 +14,10 @@ import { reindexSite } from "../../lib/search.js";
 import { purgeSiteShots } from "../../lib/shots.js";
 import { isCuratedSource } from "../discover/curated-sources.js";
 import { imageBlock } from "./images.js";
-import { JUDGE_SYSTEM, STYLE_SYSTEM, TAG_SYSTEM, judgeUserText } from "./prompt.js";
-import { JUDGE_SCHEMA, SchemaError, STYLE_SCHEMA, TAG_SCHEMA, validateJudgement, validateStyle, validateTags } from "./schema.js";
+import { IMAGERY_SYSTEM, JUDGE_SYSTEM, STYLE_SYSTEM, TAG_SYSTEM, judgeUserText } from "./prompt.js";
+import {
+  IMAGERY_SCHEMA, JUDGE_SCHEMA, SchemaError, STYLE_SCHEMA, TAG_SCHEMA, validateImagery, validateJudgement, validateStyle, validateTags,
+} from "./schema.js";
 
 // Calls go to Anthropic directly when ANTHROPIC_API_KEY is set; otherwise
 // through Vercel AI Gateway (the Anthropic SDK pointed at it), authenticated by
@@ -241,7 +245,9 @@ export async function judgeSite(siteOrId, { dryRun = false } = {}) {
 // Tags every page of a site with a page pattern and every section crop (desktop
 // and mobile) with a section type. Pages are tagged one call per batch of at
 // most 12 images: the page's desktop fold plus up to 11 section thumbnails.
-// Returns { pages: [{ path, pattern, sections }], usage, cost }.
+// The first batch also gives the page its imagery (left for the imagery
+// backfill when that answer is outside IMAGERY).
+// Returns { pages: [{ path, pattern, imagery, sections }], usage, cost }.
 export async function tagSite(siteOrId, { dryRun = false } = {}) {
   const site = await resolveSite(siteOrId);
   if (!judgeEnabled()) throw new JudgeDisabled();
@@ -264,6 +270,7 @@ export async function tagSite(siteOrId, { dryRun = false } = {}) {
     for (let i = 0; i < Math.max(sections.length, 1); i += MAX_IMAGES - 1) batches.push(sections.slice(i, i + MAX_IMAGES - 1));
 
     const patterns = [];
+    let imagery = null;
     const types = new Map();
     for (const batch of batches) {
       // Short ids keep the model from mangling UUIDs.
@@ -275,6 +282,7 @@ export async function tagSite(siteOrId, { dryRun = false } = {}) {
       content.push({ type: "text", text: batch.length ? "Tag this page and each section." : "Tag this page. There are no section crops, so return an empty sections list." });
       const tags = await ask({ system: TAG_SYSTEM, content, schema: TAG_SCHEMA, validate: (t) => validateTags(t, ids), effort: "low", usage, model: helperModel() });
       patterns.push(tags.pattern);
+      if (patterns.length === 1) imagery = tags.imagery;
       for (const { id, type } of tags.sections) types.set(batch[ids.indexOf(id)].id, type);
     }
 
@@ -283,10 +291,11 @@ export async function tagSite(siteOrId, { dryRun = false } = {}) {
     if (!dryRun) {
       await tx(async () => {
         await run("UPDATE pages SET pattern = @pattern WHERE id = @pageId", { pattern, pageId });
+        if (imagery) await setPageImagery(pageId, imagery);
         for (const [id, type] of types) await run("UPDATE sections SET type = @type WHERE id = @id", { type, id });
       });
     }
-    result.push({ path: page.path, pattern, sections: Object.fromEntries(types) });
+    result.push({ path: page.path, pattern, imagery, sections: Object.fromEntries(types) });
   }
 
   const cost = costOf(usage, helperModel());
@@ -377,6 +386,108 @@ export async function styleNew({ limit = 10, signal, log = () => {} } = {}) {
     } catch (err) {
       totals.errors++;
       log(`error    ${site.domain}: ${err.message}`);
+      if ([401, 402, 403].includes(err.status) || err instanceof JudgeDisabled) break;
+    }
+  }
+  return totals;
+}
+
+/* ---------- Imagery ---------- */
+
+// Failed imagery attempts after which the backfill (imageryNew) leaves a page alone.
+export const IMAGERY_MAX_ATTEMPTS = 3;
+
+const setPageImagery = (pageId, im) => run(`UPDATE pages SET imagery = @primary, imagery_secondary = @secondary,
+  hero_image = @hero, imagery_at = @now, imagery_attempts = 0 WHERE id = @pageId`,
+{ primary: im.primary, secondary: im.secondary, hero: im.heroImage, now: new Date().toISOString(), pageId });
+
+// The page's existing large first-screen shot: desktop, else mobile. Null when it has none.
+const pageImagePath = async (pageId) => (await get(`SELECT lg_path FROM screens WHERE page_id = @pageId AND lg_path IS NOT NULL
+  ORDER BY (platform = 'desktop') DESC LIMIT 1`, { pageId }))?.lg_path ?? null;
+
+// Gives one page its imagery (IMAGERY in lib/taxonomy.js: a primary value, up
+// to two secondary ones) and a one-sentence hero description from its existing
+// large shot, in one helper-model call. Writes only the page's imagery
+// columns. With `dryRun` nothing is written. Returns { page, imagery, usage,
+// cost } or, for a page with no shot or two answers outside IMAGERY,
+// { page, imagery: null, error, usage, cost }. API errors are thrown after the
+// SDK's retries, with nothing but an event written.
+export async function labelPageImagery(pageOrId, { dryRun = false } = {}) {
+  const page = typeof pageOrId === "string" ? await get("SELECT * FROM pages WHERE id = @id", { id: pageOrId }) : pageOrId;
+  if (!page) throw new Error(`no page with id ${pageOrId}`);
+  const usage = {};
+  const failed = async (error, detail) => {
+    const cost = costOf(usage, helperModel());
+    if (!dryRun) {
+      await run("UPDATE pages SET imagery_attempts = imagery_attempts + 1 WHERE id = @id", { id: page.id });
+      await recordEvent(page.site_id, "imagery_failed", { page: page.path, ...detail, usage, cost });
+    }
+    return { page, imagery: null, error, usage, cost };
+  };
+  const shot = await pageImagePath(page.id);
+  if (!shot) return failed("no_capture", { code: "no_capture" });
+  if (!judgeEnabled()) throw new JudgeDisabled();
+
+  let imagery;
+  try {
+    const content = [
+      { type: "text", text: `Page path: ${page.path}\nPage title: ${page.title || "(none)"}\n\nTop of the page:` },
+      await imageBlock(shot),
+      { type: "text", text: "Label this page's imagery." },
+    ];
+    ({ imagery } = await ask({
+      system: IMAGERY_SYSTEM, content, schema: IMAGERY_SCHEMA, validate: (t) => ({ imagery: validateImagery(t?.imagery) }),
+      effort: "low", usage, model: helperModel(),
+    }));
+  } catch (err) {
+    if (err instanceof SchemaError) return failed(err.message, { code: "schema", message: err.message, model: helperModel() });
+    // As in styleSite: a request the API refuses for this page counts as an attempt.
+    if (!dryRun && err.status >= 400 && err.status < 500 && ![401, 402, 403, 408, 429].includes(err.status)) {
+      await run("UPDATE pages SET imagery_attempts = imagery_attempts + 1 WHERE id = @id", { id: page.id });
+    }
+    if (!dryRun) await recordEvent(page.site_id, "imagery_error", { page: page.path, message: String(err.message).slice(0, 500), status: err.status ?? null, model: helperModel(), usage, cost: costOf(usage, helperModel()) });
+    throw err;
+  }
+  const cost = costOf(usage, helperModel());
+  if (!dryRun) {
+    await setPageImagery(page.id, imagery);
+    await recordEvent(page.site_id, "imagery", { page: page.path, imagery: imagery.primary, model: helperModel(), usage, cost });
+  }
+  return { page, imagery, usage, cost };
+}
+
+// Pages of public sites with a large shot, no imagery yet and fewer than
+// IMAGERY_MAX_ATTEMPTS failed attempts, home pages and the newest approvals
+// first, leaving out the ids in `skip`: [{ id, site_id, path, title, domain }].
+export function unlabeledPages(limit, skip = []) {
+  const params = { limit, skip: [...skip], maxAttempts: IMAGERY_MAX_ATTEMPTS };
+  return all(`SELECT p.id, p.site_id, p.path, p.title, s.domain FROM pages p JOIN sites s ON s.id = p.site_id
+    WHERE p.imagery IS NULL AND p.imagery_attempts < @maxAttempts AND NOT (p.id = ANY(@skip)) AND ${publicSites(params)}
+      AND EXISTS (SELECT 1 FROM screens sc WHERE sc.page_id = p.id AND sc.lg_path IS NOT NULL)
+    ORDER BY (p.path = '/') DESC, s.approved_at DESC NULLS LAST, p.id LIMIT @limit`, params);
+}
+
+// The cron step and `npm run judge -- --imagery-only`: labels up to `limit`
+// unlabeled pages of public sites one at a time, stopping at `signal`.
+// Credentials or quota errors (401/402/403) end the batch; another API error
+// skips the page, which the next batch tries again. Returns the totals.
+export async function imageryNew({ limit = 10, signal, log = () => {} } = {}) {
+  const totals = { labeled: 0, failed: 0, errors: 0, cost: 0 };
+  const seen = [];
+  while (seen.length < limit && !signal?.aborted) {
+    const [page] = await unlabeledPages(1, seen);
+    if (!page) break;
+    seen.push(page.id);
+    const where = `${page.domain}${page.path}`;
+    try {
+      const r = await labelPageImagery(page);
+      totals.cost += r.cost;
+      if (r.imagery) totals.labeled++;
+      else totals.failed++;
+      log(`${r.imagery ? "imagery " : "failed  "} ${where}  ${r.imagery ? [r.imagery.primary, ...r.imagery.secondary].join(", ") : r.error}`);
+    } catch (err) {
+      totals.errors++;
+      log(`error    ${where}: ${err.message}`);
       if ([401, 402, 403].includes(err.status) || err instanceof JudgeDisabled) break;
     }
   }

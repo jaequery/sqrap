@@ -1,6 +1,14 @@
 // The judge's, tagger's and styler's instructions. The system prompts are fixed text so
 // they stay byte-identical across calls and can be prompt-cached.
-import { INDUSTRIES, PAGE_PATTERNS, SECTION_TYPES, STYLES } from "../../lib/taxonomy.js";
+import { IMAGERY, IMAGERY_SECONDARY_MAX, INDUSTRIES, PAGE_PATTERNS, SECTION_TYPES, STYLES } from "../../lib/taxonomy.js";
+
+// The imagery fields, shared by the tag call and the imagery-only call.
+const IMAGERY_RULES = `- imagery.primary: the page's main image treatment, exactly one of:
+${IMAGERY.map((i) => `  - ${i.id}: ${i.hint}`).join("\n")}
+- imagery.secondary: up to ${IMAGERY_SECONDARY_MAX} other treatments that clearly appear on the page too, from the same list, never the primary; often empty.
+- imagery.hero_image: one short sentence (at most 160 characters) saying what the top of the page shows as its visual, concretely, e.g. "dashboard screenshot on a tilted laptop", "full-bleed photo of a chef plating food", "large serif headline on a cream background, no image". Describe only what is visible; never quote the page's text at length.
+
+Judge the imagery from what is actually shown. Logos and small icons alone do not make a page illustration; a gradient or blurred shape is type-only, not 3D, unless it is a rendered object.`;
 
 export const JUDGE_SYSTEM = `You are a senior product designer curating an inspiration library like Mobbin or Godly. The library is called Sqrap and only keeps websites that are genuinely well designed.
 
@@ -45,7 +53,15 @@ You are shown one page of a website: first the top of the page at desktop width,
 
 Page patterns: Feed is a ranked or chronological list of member posts, links or items, including a community home page (choose Feed, not Home). Post is one member post or discussion thread with its comments. Profile is a user or maker page. Submit is a form for posting a link or contribution. Leaderboard ranks people or items by score or achievement, rather than showing a normal post feed. Blog lists editorial content published by the site itself; Article is one such editorial piece. Do not tag community feeds as Blog or member threads as Article. Classify the visible page, not just its URL.
 
-Section types: Navigation is a header or menu bar; Hero is the large opening statement of the page; Logo cloud is a row of customer or partner logos; Features explains product capabilities; Testimonials are quotes or reviews; Pricing table compares plans; FAQ is questions and answers; CTA is a closing call to action; Stats are big numbers; Team shows people; Gallery is a grid of images or work; Newsletter is an email sign-up; Footer is the bottom links area. Feed list is rows or cards of member posts/links/items with metadata such as author, time, score and comment count; include their voting/ranking controls in Feed list, not a separate section type. Comments is a discussion/replies area, threaded or flat, not testimonials. Use "Other" for anything else (articles, forms, product grids, legal text).`;
+Section types: Navigation is a header or menu bar; Hero is the large opening statement of the page; Logo cloud is a row of customer or partner logos; Features explains product capabilities; Testimonials are quotes or reviews; Pricing table compares plans; FAQ is questions and answers; CTA is a closing call to action; Stats are big numbers; Team shows people; Gallery is a grid of images or work; Newsletter is an email sign-up; Footer is the bottom links area. Feed list is rows or cards of member posts/links/items with metadata such as author, time, score and comment count; include their voting/ranking controls in Feed list, not a separate section type. Comments is a discussion/replies area, threaded or flat, not testimonials. Use "Other" for anything else (articles, forms, product grids, legal text).
+
+${IMAGERY_RULES}`;
+
+export const IMAGERY_SYSTEM = `You are labeling the imagery of web pages for Sqrap, a design-inspiration library of real websites. Designers and AI agents use these labels to reproduce the kind of visuals a reference page uses instead of falling back to flat gradients.
+
+You are shown the top of one page of a website at desktop width (or mobile width when there is no desktop capture), with its path and title.
+
+${IMAGERY_RULES}`;
 
 export const STYLE_SYSTEM = `You are tagging the visual style of websites for Sqrap, a design-inspiration library of real websites. Designers and AI agents filter the library by these styles ("dark, minimal", "editorial"), so pick what a designer would call the site's look at a glance.
 

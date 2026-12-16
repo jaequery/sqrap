@@ -5,11 +5,16 @@
 //        npm run judge -- --style-only [<siteId|domain> ...] [--limit N] [--dry-run]
 // --style-only writes nothing but the sites' styles (never status, quality,
 // name or description); without a site it styles public sites that have none.
+//        npm run judge -- --imagery-only [--limit N]
+// --imagery-only labels the image treatment and hero of public sites' pages
+// that have none (the cron does the same a few pages per run).
 import "./env.js";
 import { listSites } from "../lib/db.js";
-import { judgeEnabled, judgeModel, judgeSite, minQuality, minQualityCurated, styleNew, styleSite, tagSite } from "../pipeline/judge/index.js";
+import {
+  helperModel, imageryNew, judgeEnabled, judgeModel, judgeSite, minQuality, minQualityCurated, styleNew, styleSite, tagSite,
+} from "../pipeline/judge/index.js";
 
-const USAGE = "usage: npm run judge -- <siteId|domain> [--dry-run] | --all-captured [--limit N] | --retag <siteId|domain> | --style-only [<siteId|domain> ...] [--limit N] [--dry-run]";
+const USAGE = "usage: npm run judge -- <siteId|domain> [--dry-run] | --all-captured [--limit N] | --retag <siteId|domain> | --style-only [<siteId|domain> ...] [--limit N] [--dry-run] | --imagery-only [--limit N]";
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith("--")));
@@ -35,6 +40,18 @@ if (flags.has("--style-only") && !positional.length) {
   console.error(`model ${judgeModel()}, styling public sites with no style`);
   const t = await styleNew({ limit, log: console.log });
   console.error(`styled ${t.styled}, failed ${t.failed}, errors ${t.errors}, about $${t.cost.toFixed(4)}`);
+  process.exit(t.errors ? 1 : 0);
+}
+
+if (flags.has("--imagery-only")) {
+  const limit = limitArg ? Number(limitArg) : Infinity;
+  if (!(limit > 0) || dryRun || positional.length) {
+    console.error(USAGE);
+    process.exit(2);
+  }
+  console.error(`model ${helperModel()}, labeling the imagery of public pages with none`);
+  const t = await imageryNew({ limit, log: console.log });
+  console.error(`labeled ${t.labeled}, failed ${t.failed}, errors ${t.errors}, about $${t.cost.toFixed(4)}`);
   process.exit(t.errors ? 1 : 0);
 }
 

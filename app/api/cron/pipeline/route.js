@@ -3,7 +3,7 @@ import { addAiSpend, aiSpendToday, judgeHealth, lastEvent, queueCounts, recordEv
 import { embeddingsEnabled } from "../../../../lib/embeddings";
 import { retryPendingPurges } from "../../../../lib/shots";
 import { embedSitesNew } from "../../../../pipeline/embed-sites";
-import { judgeEnabled, styleNew } from "../../../../pipeline/judge/index";
+import { imageryNew, judgeEnabled, styleNew } from "../../../../pipeline/judge/index";
 import { runPipeline } from "../../../../pipeline/run";
 import { ACCELERATORS } from "../../../../lib/taxonomy";
 import { SYNC_PROGRAMS } from "../../../../pipeline/accelerators/index";
@@ -11,7 +11,7 @@ import { syncProgram } from "../../../../pipeline/accelerators/sync";
 
 export const dynamic = "force-dynamic";
 // Pro plan ceiling. A run stops claiming at CLAIM_DEADLINE_MS after the request
-// started (purges, embeddings, styles and accelerators come first and can take
+// started (purges, embeddings, styles, imagery and accelerators come first and can take
 // up to ~4 minutes), so an in-flight site (home, judge, subpages, tags:
 // several minutes on a function's CPU) can finish before the hard limit. A site
 // cut off anyway is reset by a later run.
@@ -23,6 +23,10 @@ const SITE_EMBED_LIMIT = 96;
 const SITE_EMBED_MS = 20 * 1000;
 const STYLE_LIMIT = 8;
 const STYLE_MS = 60 * 1000;
+// Imagery labels for pages tagged before the tag call returned them: one
+// Haiku call per page (a fraction of a cent), a few per run.
+const IMAGERY_LIMIT = 12;
+const IMAGERY_MS = 45 * 1000;
 // Accelerator badges: each program at most once a day, ACCEL_PROGRAM_MS each
 // and ACCEL_MS for all of them per run.
 const ACCEL_MS = 75 * 1000;
@@ -35,7 +39,7 @@ const ACCEL_EVERY_MS = 24 * 60 * 60 * 1000;
 // Below it, a tick runs only if the last run started NORMAL_EVERY_MS ago, so
 // vercel.json's 5-minute schedule keeps the usual 30-minute pace.
 const BACKLOG_AT = 100;
-// Claude spend per UTC day (judge on Sonnet, styles and tags on Haiku), in USD.
+// Claude spend per UTC day (judge on Sonnet, styles, tags and imagery on Haiku), in USD.
 // Once reached, runs skip styling and the pipeline until the next day, so a
 // big capture backlog drains at a known cost. SQRAP_AI_DAILY_USD overrides it.
 const AI_DAILY_USD = () => {
@@ -126,15 +130,19 @@ async function cronRun(started, mode, queued) {
   const styles = judgeEnabled()
     ? await styleNew({ limit: STYLE_LIMIT, signal: AbortSignal.timeout(STYLE_MS), log: console.error }).catch((err) => ({ error: err.message }))
     : { skipped: "no AI credentials" };
+  // Image treatment and hero of pages tagged before imagery existed.
+  const imagery = judgeEnabled()
+    ? await imageryNew({ limit: IMAGERY_LIMIT, signal: AbortSignal.timeout(IMAGERY_MS), log: console.error }).catch((err) => ({ error: err.message }))
+    : { skipped: "no AI credentials" };
   const accelerators = await acceleratorsDaily();
   const { claimMs, ...batch } = MODES[mode];
   const claimFor = Math.max(0, Math.min(claimMs, started + CLAIM_DEADLINE_MS - Date.now()));
   const discover = mode === "normal";
   const totals = await runPipeline({ ...RUN, ...batch, discover, mode }, { signal: AbortSignal.timeout(claimFor) });
-  await addAiSpend((totals.cost || 0) + (styles.cost || 0)).catch((err) => console.error(`could not record AI spend: ${err.message}`));
+  await addAiSpend((totals.cost || 0) + (styles.cost || 0) + (imagery.cost || 0)).catch((err) => console.error(`could not record AI spend: ${err.message}`));
   const judge = await judgeStatus();
   console.log(`cron pipeline (${mode}, ${queued} queued): claimed ${totals.claimed}, captured ${totals.captured}, approved ${totals.approved} in ${Math.round((Date.now() - started) / 1000)}s`);
-  return { mode, queued, discoverSkipped: !discover, ...totals, judge, purges, agentUsage, siteEmbeddings, styles, accelerators };
+  return { mode, queued, discoverSkipped: !discover, ...totals, judge, purges, agentUsage, siteEmbeddings, styles, imagery, accelerators };
 }
 
 // The judge's health after the run. Without AI credentials the judge is off,

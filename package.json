@@ -24,6 +24,7 @@
     "embed:backfill": "node scripts/backfill-embeddings.js",
     "embed:sites": "node scripts/backfill-site-embeddings.js",
     "dedupe-sections": "node scripts/dedupe-sections.js",
+    "tokens:backfill": "node scripts/backfill-tokens.js",
     "accelerators:sync": "node scripts/accelerators-sync.js",
     "yc:sync": "node scripts/accelerators-sync.js"
   },

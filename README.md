@@ -576,6 +576,63 @@ mobile, cut top-down. Rows go into `pages`, `screens`, `sections` and
 `agent_images`. Opted-out domains and URLs disallowed by robots.txt are skipped and
 logged in `events`.
 
+### Design tokens
+
+While a page is loaded for capture, `pipeline/tokens.js` measures its design
+tokens from the live DOM's computed styles, per platform, and stores them in
+`screens.tokens` (JSONB, migration 020): heading and body fonts; size, weight,
+line height and letter spacing of the first h1 (else the largest text near the
+top), h2 and h3 and of the body text; the most common vertical gaps (48px and up
+for sections, below for blocks); the content max-width; the column count of the
+main grid and flex rows; button, card and input radii; the primary (most used
+filled, first-fold buttons counting double) and secondary button styles; and the
+in-text link color and underline. A measurement that fails leaves `tokens` null
+and never fails the capture.
+
+Agents get them as `tokens` on screen records and match results (REST and MCP,
+`Tokens` in the OpenAPI spec) and as a one-line `Tokens:` summary in
+`/designs.md`, `/designs/<domain>.md` and `/llms-full.txt` (`lib/tokens.js`).
+
+Pages captured before tokens existed have none until they are captured again.
+`npm run tokens:backfill` lists them (a dry run); `-- --apply` loads each page
+again at its viewport, prepared like a capture, and writes only the tokens (no
+images change). It honors robots.txt and opt-outs, loads one page at a time,
+and takes `--domain` and `--limit` (default 100 a run). On a Worker, run
+`--apply` only against a Neon branch or a local database.
+
+### Section layout outlines
+
+After the sections are cut, `outlineSections` in `pipeline/sections.js` measures
+each one on the same loaded page and stores the result in `sections.outline`
+(JSONB, migration 021): the column count of the section's main row and what each
+column holds (text, image, video, form, card), whether a headline sits above that
+row, the headline's alignment (from where its lines sit), the height in CSS px,
+and its main elements: headline, subcopy, CTA count, picture-sized images,
+videos, logos in a logo row, and cards (three or more alike siblings). A
+measurement that fails leaves `outline` null and never fails the capture.
+
+`lib/outline.js` renders it as one line, with the section's type (which the
+judge may refine) first, e.g. `hero: 2 columns, text left / image right,
+left-aligned, ~720px tall; headline, subcopy, 2 CTAs, 1 image`. A section
+without an outline still gets its type and height. Agents get `outline` and the
+`layout` line on section records, and `layout` (the page's sections top to
+bottom, each `{ sectionId, type, line, sm, fullUrl }`) on screen records, match
+results and design briefs (REST and MCP, `Outline` in the OpenAPI spec; keyless
+MCP calls get no `fullUrl`). `/designs/<domain>.md` lists each page's layout and
+`/llms-full.txt` each site's main page's, one numbered line per section with its
+small crop only (keyless surfaces never link full-size images).
+
+`npm run outline:check -- stripe.com notion.com spiegel.de --out <dir>` prints
+the lines for live pages without a database and writes each section's crop to
+`<dir>`, to check a change to `pipeline/sections.js` against the pictures.
+Sections captured before outlines existed have none until their page is captured
+again. `npm run outline:backfill` lists them (a dry run); `-- --apply` loads each
+page again at its viewport, prepared like a capture, measures the stored section
+boxes and writes only the outlines (no images change). It honors robots.txt and
+opt-outs, loads one page at a time, and takes `--domain` and `--limit` (default
+100 screens a run). On a Worker, run `--apply` only against a Neon branch or a
+local database.
+
 ### Clean up wrapped captures (backfill)
 
 Chromium draws at most 8192 device px per screenshot and repeats the page from
@@ -664,6 +721,33 @@ existed, or whose style call failed) get one from `npm run judge -- --style-only
 or from the cron route, which styles up to 8 per run; a site whose answer is
 outside `STYLES` 3 times is left alone.
 
+### Imagery and hero
+
+Every page also gets its image treatment, from `IMAGERY` in `lib/taxonomy.js`:
+one primary value (`photography`, `illustration`, `3d`, `product-ui` or
+`type-only`), up to two secondary ones, and a one-sentence description of what
+the top of the page shows (`heroImage`, e.g. "dashboard screenshot on a tilted
+laptop"), so a designer agent reproduces the kind of visuals a reference uses
+instead of flat gradients. They are stored on `pages` (`imagery`,
+`imagery_secondary`, `hero_image`, migration `022`). New pages get them from
+the Haiku tag call (`tagSite`: the first batch, which sees the page's `-lg`
+shot, answers them along with the pattern; an answer outside `IMAGERY` leaves
+the page for the backfill rather than failing the tags). Pages tagged before
+that get them from `labelPageImagery`: one Haiku call per page with its
+existing desktop (else mobile) `-lg` shot, no new capture. The cron route
+labels up to 12 such pages per run (at most 45 seconds, public sites' home
+pages first) and adds the cost to `ai_spend`, so the backfill stops with
+everything else once `SQRAP_AI_DAILY_USD` is reached; `npm run judge --
+--imagery-only` does the same from a desktop. A page whose answer is outside
+`IMAGERY` 3 times (`imagery_attempts`) is left alone.
+
+Agents get `imagery: { primary, secondary }` and `heroImage` on every screen
+and page (null until labeled), an `imagery` filter (primary or secondary) on
+the REST lists, `/match`, the MCP search tools, `find_designs` and
+`/designs.md`, counts in `/api/v1/filters` and `list_filters`, and
+`- Imagery:` / `- Hero:` lines in `/designs/<domain>.md`, `/designs.md` and
+`/llms-full.txt`.
+
 ```sh
 npm run judge -- stripe.com                    # judge one site (id or domain), tag it if approved
 npm run judge -- --dry-run stripe.com          # print the judgement as JSON, write nothing
@@ -671,6 +755,7 @@ npm run judge -- --all-captured --limit 15     # every site with status 'capture
 npm run judge -- --retag <siteId|domain>       # re-run tagging only
 npm run judge -- --style-only                  # style every public site without a style (--limit N)
 npm run judge -- --style-only stripe.com --dry-run  # print a site's styles, write nothing
+npm run judge -- --imagery-only                # label imagery and hero of public pages with none (--limit N)
 npm run style:calibrate                        # agreement with the hand-labelled sites
 ```
 
@@ -719,6 +804,10 @@ npm run pipeline:status                       # sites per status and the last 10
 | `--prune-rejected` | off | delete a rejected site's screenshots |
 | `--watch` | off | repeat on an interval, e.g. `6h` |
 | `--dry-run` | off | print the queue and exit |
+| `--domains` | off | comma-separated sites to seed, re-queue if failed, and work on exclusively |
+| `--file` | off | the same, one URL per line (`#` comments ignored) |
+| `--headed` | off | show the browser window |
+| `--channel` | Playwright's Chromium | an installed browser instead: `chrome`, `chrome-beta` or `msedge` |
 
 Each run works on unfinished approved sites first, then captured sites waiting
 for the judge, then discovered sites. Judging a site reserves three AI calls
@@ -780,6 +869,7 @@ waiting for their home capture:
   nothing, unless the last run started at least 28 minutes ago (the
   `cron_pipeline` event), so a run still starts about every 30 minutes. A run
   styles up to 8 public sites that have no style yet (for at most a minute),
+  labels the imagery of up to 12 pages that have none (at most 45 seconds),
   pulls up to 15 new sites from the galleries (for at most 90 seconds), then
   takes up to 6 sites, one at a time and with at most 4 subpages each, through
   the pipeline. It stops claiming after 5 minutes.
@@ -802,6 +892,38 @@ function logs and `events`. A bad capture counts as a capture attempt, so a
 site whose captures keep failing is retried at most 3 times.
 Change the batch in `app/api/cron/pipeline/route.js` and the schedule in
 `vercel.json`.
+
+### Capture sites that block datacenter browsers
+
+Some sites put a bot check (Cloudflare's "Just a moment…" page, a 403 or 429)
+in front of Vercel's datacenter IPs and headless Chromium while their
+robots.txt allows crawling. Writing products are the usual case: Medium and
+publications on it, and others in `seeds/writing-products.txt`. The cron then
+fails them as `blocked`. An honest browser on a normal connection may get
+through, so run those sites from a desktop machine:
+
+```sh
+npm run capture:probe -- --file seeds/writing-products.txt              # outcome per site, writes nothing
+npm run pipeline -- --file seeds/writing-products.txt --headed --channel chrome
+npm run pipeline -- --domains medium.com,uxdesign.cc --headed --channel chrome
+```
+
+`--domains`/`--file` seeds the listed sites that are not stored yet (source
+`manual`), puts the failed ones back in the queue with a fresh attempt count,
+and claims only those sites. They then go through capture, judge, subpages and
+tags as usual, and approved ones become public. `--headed --channel chrome`
+drives the installed Google Chrome in a visible window. Without `DATABASE_URL`
+the probe skips the opt-out table. With it, the probe reports `optout`,
+`robots_disallowed`, `blocked`, `timeout`, `redirected_offsite`, `error` or
+`ok` for each site, and `--shots dir` saves each reachable site's first fold
+as `<domain>-lg.webp` for a look.
+
+The rules stay the same everywhere. The browser keeps Sqrap's normal user
+agent, which ends in `SqrapBot/1.0`. robots.txt and the `optouts` table are
+checked before every page. Capture waits up to 15 seconds for a challenge
+page to clear on its own and never clicks it. Sqrap uses no stealth plugins,
+fingerprint spoofing, CAPTCHA solving or proxies. A site that still blocks an
+honest browser stays `failed` with `last_error = 'blocked'` and is skipped.
 
 ## Browse the library
 
@@ -1204,15 +1326,17 @@ Any agent that can fetch a URL can pick a design for a project, with no API key
 
 - `/designs.md` (`app/designs.md/route.js`): the public sites as markdown, 24 a
   page (`?page=`), each with its tagline, industry, styles, theme, dominant
-  color, palette, captured page patterns, design score, source URL, an `sm`
+  color, palette, a `Tokens` line (design tokens of that page, see Design
+  tokens), captured page patterns, design score, source URL, an `sm`
   thumbnail (of a page matching `theme`/`color`/`platform` when set, else the cover) and a link to its own page; filters `q`, `industry`, `style`,
   `theme`, `pattern`, `platform`, `color`, `country`; a short guide to
   matching a brief to a design; and every filter value with its count. An
   unknown value answers 400 with the valid ones.
 - `/designs/<domain or id>.md` (`app/designs/[ref]/route.js`): one public site
   with the judge's home-page scores and reasons, and each captured desktop page
-  (mobile when there is none) with its theme, palette, sections top to bottom
-  and an `sm` thumbnail. 404 when the site is not public.
+  (mobile when there is none) with its theme, palette, `Tokens` lines for the
+  page on desktop and mobile, sections top to bottom and an `sm` thumbnail. 404
+  when the site is not public.
 
 Both are the browse API's public data (only public sites, never `full`/`lg`
 shots), cached on the CDN for a minute (so a removal shows within it), and
@@ -1299,15 +1423,21 @@ needed; `lib/openapi.js`, keep it in step with the routes). The MCP server wraps
 | `POST /api/v1/similar` | The same for an uploaded screenshot (body `image/*` or multipart field `image`, at most 2 MB; counts as 5 calls) |
 
 Lists take `q`, `platform`, `pattern`, `section`, `industry`, `color`, `theme`,
-`style`, `country`, `limit` (1 to 100) and `cursor` (the previous page's `next`); a filter
+`style`, `imagery`, `country`, `limit` (1 to 100) and `cursor` (the previous page's `next`); a filter
 value outside `lib/taxonomy.js` answers 400. Only public sites (the same rule
 as the browser API, so never rejected or opted-out ones) come back. Every record
 carries the source `domain` and `sourceUrl`; screens add `palette`, `dominant`,
 `theme` and `color`; sections add their `position` on the page; sites add
 `style` and `homePageJudge`, the judge's six scores and up to three reasons, which judge only
 the home page's first screens. `topOfPageOnly: true` marks images that show only
-the top of the page. Images are only the agent tiles and the small `sm`
-thumbnails, never the full-page or large shots. Successful reads send
+the top of the page. Images are the agent tiles and the small `sm`
+thumbnails, plus, because every call carries a key, `fullUrl` (the whole page,
+`<page>-<platform>-full.webp`) and `lgUrl` (the large first screen) on each
+screen and the section's own full-size crop as `fullUrl` on each section
+(versioned like the other links, null when the shot does not exist). They link
+`/shots`, which serves only public, non-opted-out sites and 404s for any other.
+The keyless surfaces (`/designs.md`, `/designs/<domain>.md`, `/llms-full.txt`,
+keyless MCP) stay `sm` only. Successful reads send
 `Cache-Control: s-maxage=300` with `Vary: Authorization`. Vercel's CDN never
 caches a request that carries `Authorization`, so every call through it reaches
 the key check and the quota; a caller's own shared proxy may still replay a
@@ -1472,8 +1602,12 @@ How it ranks:
 
 The response has `items` (each with its source `domain` and `sourceUrl`,
 `match` 0..1, the raw `signals`, page pattern or section type, theme,
-palette, the site's `style` and `industry`, and agent tile or `sm` image URLs,
-never `full`/`lg`; sites carry the `page` that stands for them),
+palette, the site's `style` and `industry`, agent tile or `sm` image URLs and
+`fullUrl`/`lgUrl`; sites carry the `page` that stands for them, with its
+`fullUrl`/`lgUrl`), each item's forwardable `line` (`<site name> — <page URL> —
+<full-page image URL>`, which a scout agent passes word for word to the agent
+that designs; a section's line links its full-size crop, and the image falls
+back to the large or small one when the full shot is missing),
 `impliedFilters` (taxonomy values the brief names, matched by word and a short
 list of synonyms, for the agent to refine with), `rankedBy` (this call's
 weights) and `about`. Only public sites come back (opt-outs honored).
@@ -1564,8 +1698,12 @@ Vercel, refuses keyless calls. Over the limit a tool answers "create a free key
 at `<origin>/#/keys` for more". Successful keyless calls count as
 `mcp-anon/<tool>` and never as an active key. `SQRAP_ANON_DAILY_QUOTA=0` turns
 the tier off. Results are compact JSON (source `domain` and `sourceUrl`, site
-name, pattern or section type, palette, theme, image URLs; never `full`/`lg`
-shots), 12 per page by default and at most 24. With `include_images: true`
+name, pattern or section type, palette, theme, image URLs), 12 per page by
+default and at most 24. A keyed call also gets `fullUrl`/`lgUrl` (a section's
+full-size crop as `fullUrl`) on `find_designs`, `search_screens`,
+`search_sections`, `get_site`, `find_similar` and `design_brief` results, and
+each `find_designs` result its forwardable `line`; a keyless call never gets
+them (only agent tiles and `sm`), and inlined images always come from those. With `include_images: true`
 up to four of the images are also inlined as WebP, 512px wide and at most
 1024px tall. Tool descriptions and the server instructions ask the agent to
 credit the source site and point at `/terms`.

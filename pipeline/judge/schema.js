@@ -1,7 +1,7 @@
 // JSON schemas for the judge's and tagger's structured output, with enums taken
 // from lib/taxonomy.js, plus validators that check again in JS (the API cannot
 // enforce numeric ranges or string lengths).
-import { INDUSTRIES, PAGE_PATTERNS, SECTION_TYPES, STYLES, STYLES_PER_SITE } from "../../lib/taxonomy.js";
+import { IMAGERY, IMAGERY_SECONDARY_MAX, INDUSTRIES, PAGE_PATTERNS, SECTION_TYPES, STYLES, STYLES_PER_SITE } from "../../lib/taxonomy.js";
 
 export const SCORE_KEYS = ["typography", "layout", "color", "imagery", "originality", "polish"];
 export const TAGLINE_MAX = 60;
@@ -24,10 +24,24 @@ export const JUDGE_SCHEMA = obj({
   language: { type: "string", description: "BCP-47" },
 });
 
+export const HERO_IMAGE_MAX = 160;
+const IMAGERY_IDS = IMAGERY.map((i) => i.id);
+
+// A page's imagery: shared by the tag call and the imagery-only call.
+const IMAGERY_FIELD = obj({
+  primary: { type: "string", enum: IMAGERY_IDS },
+  secondary: { type: "array", items: { type: "string", enum: IMAGERY_IDS }, description: `at most ${IMAGERY_SECONDARY_MAX}, never the primary` },
+  hero_image: { type: "string", description: `one sentence, at most ${HERO_IMAGE_MAX} characters` },
+});
+
 export const TAG_SCHEMA = obj({
   pattern: { type: "string", enum: [...PAGE_PATTERNS] },
   sections: { type: "array", items: obj({ id: { type: "string" }, type: { type: "string", enum: [...SECTION_TYPES] } }) },
+  imagery: IMAGERY_FIELD,
 });
+
+// The imagery-only call (labelPageImagery): nothing but the page's imagery.
+export const IMAGERY_SCHEMA = obj({ imagery: IMAGERY_FIELD });
 
 // The style-only call (styleSite): nothing but the styles, so it can never
 // carry a quality, status, name or description.
@@ -87,7 +101,27 @@ export function validateTags(t, sectionIds) {
   }
   const missing = sectionIds.filter((id) => !types.has(id));
   if (missing.length) throw new SchemaError(`${missing.length} sections untagged`);
-  return { pattern: t.pattern, sections: sectionIds.map((id) => ({ id, type: types.get(id) })) };
+  // Imagery outside IMAGERY does not fail the tags: the page is left for the
+  // imagery backfill instead.
+  let imagery = null;
+  try {
+    imagery = validateImagery(t.imagery);
+  } catch (err) {
+    if (!(err instanceof SchemaError)) throw err;
+  }
+  return { pattern: t.pattern, sections: sectionIds.map((id) => ({ id, type: types.get(id) })), imagery };
+}
+
+// A page's imagery answer, cleaned: { primary, secondary, heroImage }, the
+// secondary values known, without repeats or the primary, at most
+// IMAGERY_SECONDARY_MAX; the hero sentence on one line, shortened to
+// HERO_IMAGE_MAX (null when empty). Throws when the primary is unknown.
+export function validateImagery(im) {
+  if (!im || !IMAGERY_IDS.includes(im.primary)) throw new SchemaError(`unknown imagery: ${JSON.stringify(im?.primary ?? null).slice(0, 60)}`);
+  const secondary = [...new Set(Array.isArray(im.secondary) ? im.secondary : [])]
+    .filter((v) => IMAGERY_IDS.includes(v) && v !== im.primary).slice(0, IMAGERY_SECONDARY_MAX);
+  const hero = typeof im.hero_image === "string" && im.hero_image.trim() ? clip(im.hero_image, HERO_IMAGE_MAX) : null;
+  return { primary: im.primary, secondary, heroImage: hero };
 }
 
 // The styles in a style answer: known values, without repeats, at most

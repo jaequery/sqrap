@@ -42,6 +42,21 @@ export class Blocked extends Error {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const CHALLENGE_WAIT_MS = 15000;
+const CHALLENGE_TITLE = /^(just a moment|attention required|access denied|verifying you are human|checking your browser)/i;
+
+// Why a loaded page is a bot check or a refusal rather than the site, or null.
+// `res` is the navigation's Playwright response; Cloudflare marks its challenge
+// pages with `cf-mitigated: challenge` whatever their title or status.
+export async function blockedReason(res, title) {
+  const status = res?.status() ?? null;
+  const mitigated = res ? await res.headerValue("cf-mitigated").catch(() => null) : null;
+  if (CHALLENGE_TITLE.test(title) || status === 403 || status === 429 || mitigated === "challenge") {
+    return `blocked (${status ?? "no response"}${mitigated ? `, cf-mitigated ${mitigated}` : ""} "${title}")`;
+  }
+  return null;
+}
+
 // Runs in the page: true when `el` sits inside consent UI. That is an ancestor
 // (climbing out of shadow roots) whose tag, id, class or aria-label says so, or
 // a small container whose own text is about cookies: class names can be hashed
@@ -172,10 +187,17 @@ export async function preparePage(page, url) {
   const res = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
   await page.waitForLoadState("load", { timeout: 15000 }).catch(() => {});
 
-  const title = (await page.title().catch(() => "")).trim();
-  if (/^(just a moment|attention required|access denied|verifying you are human)/i.test(title) || res?.status() === 403 || res?.status() === 429) {
-    throw new Blocked(`blocked (${res?.status() ?? "no response"} "${title}")`);
+  let title = (await page.title().catch(() => "")).trim();
+  let blocked = await blockedReason(res, title);
+  if (blocked && CHALLENGE_TITLE.test(title)) {
+    // An interstitial that some browsers pass on their own after a few seconds.
+    // Wait for it without touching it (no clicks, no solving); still there means blocked.
+    await page.waitForFunction((src) => !new RegExp(src, "i").test(document.title.trim()), CHALLENGE_TITLE.source, { timeout: CHALLENGE_WAIT_MS }).catch(() => {});
+    await page.waitForLoadState("load", { timeout: 15000 }).catch(() => {});
+    title = (await page.title().catch(() => "")).trim();
+    blocked = CHALLENGE_TITLE.test(title) ? `${blocked}, still there after ${CHALLENGE_WAIT_MS / 1000}s` : null;
   }
+  if (blocked) throw new Blocked(blocked);
 
   if (await clickConsent(page)) await sleep(600);
   await page.addStyleTag({ content: HIDE_CSS }).catch(() => {});

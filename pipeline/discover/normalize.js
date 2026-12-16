@@ -4,12 +4,13 @@ import { getDomain } from "tldts";
 import { isOptedOut } from "../../lib/db.js";
 import { resolveRedirects } from "./http.js";
 
-// Galleries, aggregators and social networks: never a site to capture.
+// Galleries, aggregators and social networks: never a site to capture. Medium is
+// not here: its home page is captured as a writing product (seeds/writing-products.txt).
 export const BLOCKLIST = Object.freeze([
   "awwwards.com", "godly.website", "recent.design", "land-book.com", "siteinspire.com",
   "lapa.ninja", "onepagelove.com", "httpster.net", "minimal.gallery", "dribbble.com",
   "behance.net", "instagram.com", "twitter.com", "x.com", "linkedin.com", "youtube.com",
-  "medium.com", "github.com", "figma.com", "facebook.com", "pinterest.com", "tiktok.com",
+  "github.com", "figma.com", "facebook.com", "pinterest.com", "tiktok.com",
   "reddit.com", "wikipedia.org", "mobbin.com", "cssdesignawards.com", "cssnectar.com",
   "curated.design", "darkmodedesign.com", "refero.design", "landing.love", "ecomm.design",
   "brutalistwebsites.com", "footer.design", "mindsparklemag.com", "deadsimplesites.com",

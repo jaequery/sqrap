@@ -13,6 +13,7 @@
     "accelerators": "node scripts/accelerators.js",
     "seed": "node scripts/seed.js",
     "capture": "node scripts/capture.js",
+    "capture:probe": "node scripts/capture-probe.js",
     "judge": "node scripts/judge.js",
     "style:calibrate": "node scripts/style-calibration.js",
     "pipeline": "node scripts/pipeline.js",
@@ -24,6 +25,9 @@
     "embed:backfill": "node scripts/backfill-embeddings.js",
     "embed:sites": "node scripts/backfill-site-embeddings.js",
     "dedupe-sections": "node scripts/dedupe-sections.js",
+    "tokens:backfill": "node scripts/backfill-tokens.js",
+    "outline:backfill": "node scripts/backfill-outline.js",
+    "outline:check": "node scripts/check-outline.js",
     "accelerators:sync": "node scripts/accelerators-sync.js",
     "yc:sync": "node scripts/accelerators-sync.js"
   },

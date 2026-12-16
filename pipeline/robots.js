@@ -50,12 +50,17 @@ function loadRobots(origin) {
   return cache.get(origin);
 }
 
+// False when robots.txt disallows SqrapBot from `url`; true otherwise (also when
+// there is no robots.txt or it could not be read).
+export async function robotsAllows(url) {
+  const loaded = await loadRobots(new URL(url).origin);
+  // isAllowed() reads that agent's group when present and falls back to `*`.
+  return !(loaded && loaded.robots.isAllowed(url, loaded.agent) === false);
+}
+
 // Throws OptedOut or RobotsDisallowed; resolves when the URL may be captured.
 export async function assertAllowed(url) {
-  const { origin, hostname } = new URL(url);
-  const domain = normalizeDomain(hostname);
+  const domain = normalizeDomain(new URL(url).hostname);
   if (await isOptedOut(domain)) throw new OptedOut(domain);
-  const loaded = await loadRobots(origin);
-  // isAllowed() reads that agent's group when present and falls back to `*`.
-  if (loaded && loaded.robots.isAllowed(url, loaded.agent) === false) throw new RobotsDisallowed(url);
+  if (!(await robotsAllows(url))) throw new RobotsDisallowed(url);
 }

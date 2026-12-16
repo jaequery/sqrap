@@ -1,7 +1,9 @@
 // The capture engine: loads a site's pages at desktop and mobile widths, stores
 // full-page, thumbnail, per-section and agent-sized (pipeline/agent-images.js)
-// WebP images as shots under <siteId>/ (lib/shots.js), and records them as
-// pages, screens, sections and agent_images rows.
+// WebP images as shots under <siteId>/ (lib/shots.js), measures each screen's
+// design tokens (pipeline/tokens.js) and each section's layout outline
+// (pipeline/sections.js), and records them as pages, screens, sections and
+// agent_images rows.
 //
 // Exports captureHome, captureSubpages and closeBrowser so a caller can reuse
 // one browser across many sites.
@@ -19,7 +21,8 @@ import { agentRaw, writeAgentTiles } from "./agent-images.js";
 import { closeBrowser, newContext, VIEWPORTS } from "./browser.js";
 import { CAPTURE_LIMIT, dedupeSections, sectionHash, trimWrap } from "./dedupe.js";
 import { MAX_HEIGHT, preparePage } from "./prepare.js";
-import { findSections, guessSectionType } from "./sections.js";
+import { findSections, guessSectionType, outlineSections } from "./sections.js";
+import { extractTokens } from "./tokens.js";
 import { collectLinks, pickSubpages, registrableDomain } from "./links.js";
 import { assertAllowed, OptedOut } from "./robots.js";
 
@@ -146,6 +149,8 @@ export async function shoot(site, url, platform, { wantLinks = false } = {}) {
     const page = await context.newPage();
     await politeWait(site.domain);
     const { finalUrl, title } = await preparePage(page, url);
+    // Measured at the top of the prepared page, before the screenshot; null on failure.
+    const tokens = await extractTokens(page);
 
     if (registrableDomain(new URL(finalUrl).hostname) !== registrableDomain(site.domain)) {
       throw Object.assign(new CaptureError("redirected_offsite", `redirected offsite to ${finalUrl}`), { finalUrl });
@@ -163,8 +168,10 @@ export async function shoot(site, url, platform, { wantLinks = false } = {}) {
     const { png, height: keptHeight, sections, trimmed } = await trimWrap(shot, {
       sections: await findSections(page, height), height, dpr, periods: [CAPTURE_LIMIT],
     });
+    // Each kept section's layout outline, measured on the same page; null on failure.
+    const outlines = await outlineSections(page, sections);
     const links = wantLinks ? await collectLinks(page) : [];
-    return { png, height: keptHeight, title, finalUrl, sections, links, trimmed };
+    return { png, height: keptHeight, title, finalUrl, sections: sections.map((s, i) => ({ ...s, outline: outlines[i] ?? null })), links, trimmed, tokens };
   } catch (err) {
     if (timedOut) throw new CaptureError("timeout", `${platform} capture took over ${SHOOT_TIMEOUT_MS / 1000}s`);
     throw err;
@@ -251,7 +258,7 @@ export async function writeScreen(site, slug, platform, shot) {
     await writeWebp(crop().resize({ width: size.sectionSm }), smPath, 78);
     const sectionAgentTiles = await writeAgentTiles(agent, `${dir}/sections/${id}`, { top: y * agentScale, height: h * agentScale });
     sections.push({
-      id, type: guessSectionType(s, i, shot.sections.length), y: s.y, height: s.height, imgPath, smPath, agentTiles: sectionAgentTiles,
+      id, type: guessSectionType(s, i, shot.sections.length), y: s.y, height: s.height, outline: s.outline ?? null, imgPath, smPath, agentTiles: sectionAgentTiles,
     });
   }
 
@@ -261,6 +268,7 @@ export async function writeScreen(site, slug, platform, shot) {
       platform, width: fullInfo.width, height: fullInfo.height,
       fullPath: `${base}-full.webp`, lgPath: `${base}-lg.webp`, smPath: `${base}-sm.webp`,
       dominant: colors.dominant, palette: colors.palette, ...colorTags(colors.dominant, colors.palette),
+      tokens: shot.tokens ?? null,
     },
     agentTiles,
     sections,

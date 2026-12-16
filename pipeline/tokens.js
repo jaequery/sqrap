@@ -80,18 +80,25 @@ function measure() {
   // are often product mock-ups set in another face.
   const bodyEl = () => {
     const pText = [...document.querySelectorAll("p")].reduce((n, el) => n + el.textContent.trim().length, 0);
+    // By family and size first, so one face set in two weights is not split;
+    // then the weight most of that text uses.
     const tally = new Map();
-    const sample = new Map();
+    const weights = new Map();
     for (const el of document.querySelectorAll(pText >= 300 ? "p" : "p, li, dd, td")) {
       const s = style(el);
       if (!visible(el, s)) continue;
       const len = el.textContent.trim().length;
       if (len < 20) continue;
-      const key = `${s.fontFamily}|${s.fontSize}|${s.fontWeight}`;
+      const key = `${s.fontFamily}|${s.fontSize}`;
       add(tally, key, len);
-      if (!sample.has(key)) sample.set(key, el);
+      if (!weights.has(key)) weights.set(key, new Map());
+      const byWeight = weights.get(key);
+      const prev = byWeight.get(s.fontWeight);
+      byWeight.set(s.fontWeight, { el: prev?.el ?? el, n: (prev?.n ?? 0) + len });
     }
-    return sample.get(top(tally)) ?? document.body;
+    const best = weights.get(top(tally));
+    if (!best) return document.body;
+    return [...best.values()].sort((a, b) => b.n - a.n)[0].el;
   };
 
   const h1 = firstVisible("h1") ?? largestText();

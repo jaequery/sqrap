@@ -14,7 +14,7 @@ Sqrap is a free, open-source design-inspiration library of real websites,
 captured page by page and section by section, judged, then browsed by people
 and queried by agents. Next.js App Router, plain JS, deployed on Vercel.
 
-- Browse UI: `app/page.jsx` is a static shell; `app/Sqrap.jsx` calls `mount()`
+- Browse UI: `app/page.jsx` is a static shell; `app/Sqrap.jsx` calls `mount`
   from `lib/sqrap.js`, which renders imperatively and keeps view state in the URL hash.
 - Data: Neon Postgres through `lib/db.js` only (`query`, `all`, `get`, `tx`);
   captured images ("shots") in Vercel Blob. See [[pipeline]].

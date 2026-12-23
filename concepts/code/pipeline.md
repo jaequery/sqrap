@@ -25,9 +25,9 @@ resource:
   recorded as `claude-code`, `costOf` 0. `stopsAiWork` (401/402/403, no
   credentials, no `claude`, `usage_limit`) ends the run's AI work; sites stay queued.
 - `pipeline/embed.js` makes SigLIP image vectors; `pipeline/embed-sites.js`
-  makes one Cohere text vector per public site, through the gateway.
+  makes one local BGE small text vector per public site (`embedSitesNew`).
 - Production: `npm run pipeline:local` (`scripts/pipeline-local.js`) from a
   Fredrin Automation on the owner's machine, with the Claude Code judge and
-  SigLIP embeddings. The Vercel cron routes (`app/api/cron/pipeline`,
+  SigLIP and site text embeddings. The Vercel cron routes (`app/api/cron/pipeline`,
   `app/api/cron/embed`) are unscheduled and answer 410 unless
   `SQRAP_CRON_PIPELINE=1`.

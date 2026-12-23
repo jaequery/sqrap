@@ -9,7 +9,8 @@
 //        [--no-discover] [--no-embed]
 // Exits 0 when the run ended normally: queue empty, --limit reached, or the
 // Claude Code usage limit hit (remaining sites stay queued for the next run).
-// Exits 1 when `claude` is missing or not logged in, or the run crashed.
+// Exits 1 when DATABASE_URL is unset, `claude` is missing or not logged in, or
+// the run crashed (one line; DEBUG=1 adds the stack).
 // Ctrl-C once stops claiming and lets in-flight sites finish; twice quits now.
 import "./env.js";
 import { parseArgs } from "node:util";
@@ -53,11 +54,15 @@ const options = {
   subpages: 8, retryFailed: true,
 };
 
-// Before anything is claimed: no `claude`, no run.
+// Before anything is claimed: no `claude` or no database, no run.
 try {
   console.log(`judge: Claude Code ${await claudeCodeVersion()}`);
 } catch (err) {
   console.error(`pipeline:local: ${err.message}`);
+  process.exit(1);
+}
+if (!process.env.DATABASE_URL) {
+  console.error("pipeline:local: DATABASE_URL is not set (run `vercel env pull`, or put it in .env.local)");
   process.exit(1);
 }
 
@@ -136,7 +141,8 @@ try {
     code = 1;
   }
 } catch (err) {
-  console.error(`pipeline:local failed: ${err.stack || err.message}`);
+  console.error(`pipeline:local failed: ${err.message}`);
+  if (process.env.DEBUG) console.error(err.stack);
   code = 1;
 } finally {
   await closeBrowser();

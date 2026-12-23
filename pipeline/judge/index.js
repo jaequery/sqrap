@@ -7,7 +7,7 @@
 // returned them. All write through lib/db.js and log
 // token usage as events.
 import Anthropic from "@anthropic-ai/sdk";
-import { getVercelOidcToken } from "@vercel/oidc";
+import { gatewayToken, rejectGatewayKey } from "../../lib/gateway-auth.js";
 import { all, get, getSite, getSiteByDomain, recordEvent, run, tx, upsertSite } from "../../lib/db.js";
 import { publicSites } from "../../lib/queries.js";
 import { reindexSite } from "../../lib/search.js";
@@ -22,7 +22,8 @@ import {
 // Calls go to Anthropic directly when ANTHROPIC_API_KEY is set; otherwise
 // through Vercel AI Gateway (the Anthropic SDK pointed at it), authenticated by
 // AI_GATEWAY_API_KEY or the Vercel OIDC token: automatic on Vercel, and pulled
-// into .env.local by `vercel env pull` locally (valid 12 hours).
+// into .env.local by `vercel env pull` locally (valid 12 hours). A key the
+// gateway refuses (401) falls back to the OIDC token (lib/gateway-auth.js).
 const GATEWAY_URL = "https://ai-gateway.vercel.sh";
 export const viaGateway = () => !process.env.ANTHROPIC_API_KEY;
 export const judgeEnabled = () =>
@@ -75,7 +76,7 @@ let direct;
 async function getClient() {
   if (!judgeEnabled()) throw new JudgeDisabled();
   if (!viaGateway()) return (direct ??= new Anthropic({ maxRetries: 4 }));
-  const token = process.env.AI_GATEWAY_API_KEY || (await getVercelOidcToken());
+  const token = await gatewayToken();
   return new Anthropic({ baseURL: GATEWAY_URL, apiKey: null, authToken: token, maxRetries: 4 });
 }
 
@@ -105,7 +106,7 @@ async function ask({ system, content, schema, validate, effort, usage, model = j
   let lastError;
   for (let attempt = 0; attempt < 2; attempt++) {
     // No temperature: current models reject non-default sampling parameters.
-    const res = await (await getClient()).beta.messages.create({
+    const create = async () => (await getClient()).beta.messages.create({
       model,
       max_tokens: 16000,
       system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
@@ -113,6 +114,14 @@ async function ask({ system, content, schema, validate, effort, usage, model = j
       output_config: { effort, format: { type: "json_schema", schema } },
       ...(fallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {}),
     });
+    let res;
+    try {
+      res = await create();
+    } catch (err) {
+      // A stale AI_GATEWAY_API_KEY: once, again with the OIDC token (lib/gateway-auth.js).
+      if (!(viaGateway() && err?.status === 401 && rejectGatewayKey("judge"))) throw err;
+      res = await create();
+    }
     addUsage(usage, res.usage);
     try {
       if (res.stop_reason === "refusal") throw new SchemaError(`refused (${res.stop_details?.category ?? "no category"})`);

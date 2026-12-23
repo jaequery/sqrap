@@ -6,7 +6,16 @@ import { INSTRUCTIONS, SERVER_INFO, registerTools } from "../../lib/agent-mcp";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const handler = createMcpHandler(registerTools, { serverInfo: SERVER_INFO, instructions: INSTRUCTIONS });
+// The tool and prompt lists never change (one stateless server per request), so
+// they are not advertised as listChanged. Otherwise a 2026-07-28 client's
+// `subscriptions/listen` POST is held open as an SSE stream until the function
+// hits maxDuration (the 60 s "Task timed out" on POST /mcp); without the bits
+// the SDK acknowledges it with nothing to listen to and closes it at once.
+const handler = createMcpHandler(registerTools, {
+  serverInfo: SERVER_INFO,
+  instructions: INSTRUCTIONS,
+  capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
+});
 
 // The remote MCP server (Streamable HTTP, stateless). A request with no
 // Authorization header is keyless: it may call the read-only tools in

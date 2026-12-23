@@ -1,7 +1,8 @@
 // The production pipeline, run on the owner's machine (a Fredrin Automation
 // runs it on an interval): one bounded, unattended pass of discover → capture →
-// judge → styles → subpages → tags, then the style and imagery backlog and the
-// SigLIP image embeddings, with the judge going through the local, logged-in
+// judge → styles → subpages → tags, then the style and imagery backlog, the
+// SigLIP image embeddings and the site text vectors for find_designs (BGE
+// small, lib/text-embed.js), with the judge going through the local, logged-in
 // `claude` CLI (SQRAP_JUDGE_BACKEND=claude-code: the Claude Code subscription,
 // cost 0, nothing counted towards ai_spend).
 //
@@ -24,6 +25,8 @@ const STYLE_LIMIT = 10;
 const IMAGERY_LIMIT = 20;
 const EMBED_LIMIT = 2000;
 const EMBED_MS = 15 * 60 * 1000;
+const SITE_EMBED_LIMIT = 500;
+const SITE_EMBED_MS = 5 * 60 * 1000;
 
 let values;
 try {
@@ -72,6 +75,7 @@ const { closeBrowser } = await import("../pipeline/capture.js");
 const { imageryNew, styleNew } = await import("../pipeline/judge/index.js");
 const { runPipeline } = await import("../pipeline/run.js");
 const { embedNew } = await import("../pipeline/embed.js");
+const { embedSitesNew } = await import("../pipeline/embed-sites.js");
 const { queueCounts } = await import("../lib/db.js");
 const { retryPendingPurges } = await import("../lib/shots.js");
 const { snapshotAgentUsage } = await import("../lib/agent-quota.js");
@@ -122,6 +126,11 @@ try {
   const embeddings = !values["no-embed"] && !controller.signal.aborted
     ? await step("embeddings", () => embedNew({ limit: EMBED_LIMIT, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(EMBED_MS)]), log: console.error }))
     : { skipped: true };
+  // Site text vectors for find_designs: new sites, and sites whose text changed
+  // (a new page, styles) or whose vector is of an older model.
+  const siteText = !values["no-embed"] && !controller.signal.aborted
+    ? await step("site text embeddings", () => embedSitesNew({ limit: SITE_EMBED_LIMIT, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(SITE_EMBED_MS)]), log: console.error }))
+    : { skipped: true };
 
   const q = await step("queue counts", () => queueCounts());
   const n = (v) => (v == null ? "?" : Number(v));
@@ -131,7 +140,7 @@ try {
     `  captured   ${totals.captured}`,
     `  judged     ${totals.judged} (${totals.approved} published, ${totals.rejected} rejected, ${totals.failed} failed${totals.judgeErrors ? `, ${totals.judgeErrors} errors` : ""})`,
     `  tagged     ${totals.tagged}, styled ${totals.styled + (styles.styled ?? 0)}, imagery ${imagery.labeled ?? 0}`,
-    `  embedded   ${embeddings.embedded ?? 0}${embeddings.error ? ` (error: ${embeddings.error})` : ""}`,
+    `  embedded   ${embeddings.embedded ?? 0} images${embeddings.error ? ` (error: ${embeddings.error})` : ""}, ${siteText.embedded ?? 0} site texts${siteText.error ? ` (error: ${siteText.error})` : ""}`,
     `  in queue   ${n(q.capture)} to capture, ${n(q.judge)} to judge, ${n(q.finish)} approved to finish`,
     `  stopped    ${refused === "usage_limit" ? "Claude Code usage limit (the rest waits for the next run)" : refused ? `judge refused (${refused})` : totals.stopped}`,
   ].join("\n"));

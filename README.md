@@ -870,7 +870,7 @@ token, and no API key, gateway or token is needed (none is ever copied
 anywhere: the CLI signs itself in).
 
 ```sh
-npm run pipeline:local                       # discover, capture, judge (≤ 50 AI calls), styles, imagery, image embeddings
+npm run pipeline:local                       # discover, capture, judge (≤ 50 AI calls), styles, imagery, image and site text embeddings
 npm run pipeline:local -- --limit 10 --no-discover
 npm run pipeline -- --judge claude-code --limit 5   # the normal pipeline with the Claude Code judge
 npm run judge -- --judge claude-code stripe.com --dry-run
@@ -880,7 +880,9 @@ One pass: CDN purge retries and the agent usage snapshot (as the cron did),
 discovery (up to 50 new sites, 3 minutes), up to 30 sites through capture →
 judge → style → subpages → tags (two at a time, failed sites re-queued), the
 style and imagery backlog of older public sites (10 and 20), and up to 2,000
-SigLIP image embeddings (at most 15 minutes, on this machine's CPU). Flags:
+SigLIP image embeddings (at most 15 minutes, on this machine's CPU), then up
+to 500 site text vectors for find_designs (BGE small, at most 5 minutes; see
+Match a brief). Flags:
 `--limit`, `--max-judge` (default 50), `--concurrency` (2), `--no-discover`,
 `--no-embed`. It ends with a summary: captured, judged (published, rejected,
 failed), tagged/styled, embedded, and what is left in the queue.
@@ -1617,14 +1619,21 @@ project is, who it is for, its brand and feel, what is being built now), `kind`
 unknown one is a 400), an optional base64 `image` of the caller's current UI
 (at most 2 MB, never stored, counts as 5 calls) and `limit` (default 12, at
 most 24). An empty or oversized brief answers 400, no key 401, an over-size
-body 413, and missing AI Gateway credentials or a gateway outage 503.
+body 413, and a text model that cannot load (or not within 12 seconds) 503.
 
 How it ranks:
 
-- The brief is embedded as a text query (`embedTexts`, `cohere/embed-v4.0`
-  with Cohere's `input_type` `search_query`, passed as
-  `providerOptions.cohere`) and compared with each public site's **text
-  vector** (`text`). The image vectors are SigLIP (see Similarity search), a
+- The brief is embedded as a text query (`embedTexts`, BGE small
+  `Xenova/bge-small-en-v1.5`, 384 dims, int8, run in-process through
+  transformers.js and onnxruntime-node in `lib/text-embed.js`, with BGE's
+  query instruction in front) and compared with each public site's **text
+  vector** (`text`). No key and no cost: the weights (~34 MB) download from
+  the Hugging Face hub on a process's first call (into `/tmp/siglip` on
+  Vercel, or `SIGLIP_CACHE_DIR`), about 3 seconds, and a brief then takes a
+  few milliseconds. While no public site has a vector of the current model
+  (after a model change, until `npm run embed:sites -- --yes` has run) the
+  brief is not embedded at all: the ranking falls back to quality (and the
+  screenshot) and `note` says the vectors are being rebuilt. The image vectors are SigLIP (see Similarity search), a
   different space, so the brief is not compared with images (`visual` is
   always absent). A screenshot adds `look`: its SigLIP vector against the
   home-page screens' image vectors, and each section's or screen's own vector
@@ -1661,22 +1670,29 @@ list of synonyms, for the agent to refine with), `rankedBy` (this call's
 weights) and `about`. Only public sites come back (opt-outs honored).
 
 **Site text vectors** live in `site_embeddings` (migration `017`, one row per
-public site, read by key and compared exactly, so no vector index), made from a short document built in SQL
+public site, read by key and compared exactly, so no vector index; `023` made
+the column dimensionless so the 512-dim rows of the old `cohere/embed-v4.0`
+model, embedded through AI Gateway until December 2026, could stay beside the
+new ones while sites are re-embedded), made by the same local model from a short document built in SQL
 (`SITE_TEXT` in `pipeline/embed-sites.js`: name, domain, tagline, description,
 industry, styles, captured page patterns and section types) with `input_type`
-`search_document`. A row stores the md5 of its text, so a site whose text
-changes (a new page, styles) is embedded again; if the gateway refuses the new
-text, the old vector stays and the row is retried up to 3 times. Every cron run embeds up to 96
-pending sites after the image embeddings (time-boxed to 20 seconds) and first
-deletes vectors of sites no longer public; `purgeSiteShots` deletes a site's
-row when it leaves public view. Backfill with `npm run embed:sites`: without
-`--yes` it embeds 50 pending sites without storing them and prints the
-estimated cost; with `--yes` it embeds them all and can be stopped and run
-again.
+as a document (no query instruction). A row stores its model
+(`TEXT_EMBED_MODEL` in `lib/embed-model.js`) and the md5 of its text, so a site
+whose text changes (a new page, styles) or whose vector is of another model is
+embedded again, and readers only use rows of the current model; if the model
+fails on the new text, the old vector stays and the row is retried up to 3
+times. Every `npm run pipeline:local` run embeds up to 500 pending sites after
+the image embeddings (time-boxed to 5 minutes; `--no-embed` skips both) and
+first deletes vectors of sites no longer public; `purgeSiteShots` deletes a
+site's row when it leaves public view. Backfill, or re-embed everything after a
+model change, with `npm run embed:sites`: without `--yes` it embeds 50 pending
+sites without storing them and prints how long they took; with `--yes` it
+embeds them all (a few hundred a second once the model is loaded) and can be
+stopped and run again.
 
 ```sh
-npm run db:migrate                    # 017: site_embeddings
-npm run embed:sites                   # dry run with a cost estimate
+npm run db:migrate                    # 017: site_embeddings; 023: any dimension
+npm run embed:sites                   # dry run: 50 sites, timed, nothing stored
 npm run embed:sites -- --yes          # everything pending (--batch 48 --limit N)
 curl -H "Authorization: Bearer $SQRAP_KEY" -H "Content-Type: application/json" \
   -d '{"brief": "Members-only daily feed where people post links and upvote. Calm, minimal.", "kind": "screens", "limit": 8}' \
@@ -1736,7 +1752,7 @@ the agent through `find_designs` → `get_site` → crediting the source.
 `list_filters` (`ANON_TOOLS` in `lib/agent-mcp.js`); `design_brief` and
 `find_similar` need a key (many queries per call, image embeddings). Keyless
 `find_designs` takes a brief of at most 500 characters and no `image`, since
-the brief is embedded through AI Gateway. `chargeAnon` (`lib/agent-quota.js`)
+the brief is embedded on the function's CPU. `chargeAnon` (`lib/agent-quota.js`)
 counts `SQRAP_ANON_DAILY_QUOTA` calls (default 50) per caller address per UTC
 day, keyed on a hash of `clientIp` (the stamped socket peer, never a
 client-sent `X-Forwarded-For`; IPv6 counts per /64), plus
@@ -1815,7 +1831,7 @@ after verifying the sqrap.com domain.
 - `app/api/likes/**`: saved designs and the Liked view's data (see Saved designs)
 - `app/api/boards/**`, `lib/boards.js`: boards and public board links (see Boards)
 - `lib/embeddings.js`, `lib/embed-model.js`, `pipeline/embed.js`, `scripts/backfill-embeddings.js`, `app/api/similar/route.js`: image embeddings, find_similar and the browse UI's More like this (see Similarity search)
-- `pipeline/embed-sites.js`, `scripts/backfill-site-embeddings.js`, `app/api/v1/match/route.js`: site text embeddings and find_designs (see Match a brief)
+- `lib/text-embed.js`, `pipeline/embed-sites.js`, `scripts/backfill-site-embeddings.js`, `app/api/v1/match/route.js`: the local text model, site text embeddings and find_designs (see Match a brief)
 - `app/api/v1/**`, `lib/agent-api.js`, `lib/agent-quota.js`, `lib/openapi.js`, `app/api/account/keys/**`: the agent API, its quota and usage counters, its OpenAPI spec and key management (see Agent API)
 - `app/sites/**`, `app/industries/[slug]`, `app/patterns/[slug]`, `app/_seo/`, `lib/site-pages.js`: the crawlable HTML pages per site, industry and pattern (see Crawlable HTML pages)
 - `next.config.mjs`: stamps each request with its real socket address for the admin guard and the rate limit

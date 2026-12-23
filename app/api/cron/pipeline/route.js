@@ -1,6 +1,5 @@
 import { snapshotAgentUsage } from "../../../../lib/agent-quota";
 import { addAiSpend, aiSpendToday, judgeHealth, lastEvent, queueCounts, recordEvent } from "../../../../lib/db";
-import { embeddingsEnabled } from "../../../../lib/embeddings";
 import { retryPendingPurges } from "../../../../lib/shots";
 import { embedSitesNew } from "../../../../pipeline/embed-sites";
 import { imageryNew, judgeEnabled, styleNew } from "../../../../pipeline/judge/index";
@@ -131,10 +130,10 @@ async function cronRun(started, mode, queued) {
   // Image embeddings run in their own cron function (/api/cron/embed): SigLIP
   // next to two Chromium captures ran this one out of memory.
   // Site text vectors for find_designs: new sites, and sites whose text changed
-  // (a new page, styles). Text is cheap and fast, so a short box suffices.
-  const siteEmbeddings = embeddingsEnabled()
-    ? await embedSitesNew({ limit: SITE_EMBED_LIMIT, signal: AbortSignal.timeout(SITE_EMBED_MS), log: console.error }).catch((err) => ({ error: err.message }))
-    : { skipped: "no AI Gateway credentials" };
+  // (a new page, styles), with the local text model (lib/text-embed.js). Text
+  // is cheap and fast, so a short box suffices.
+  const siteEmbeddings = await embedSitesNew({ limit: SITE_EMBED_LIMIT, signal: AbortSignal.timeout(SITE_EMBED_MS), log: console.error })
+    .catch((err) => ({ error: err.message }));
   // Styles for sites approved before styling existed, or whose style call
   // failed in their own run: a few per run, time-boxed like the embeddings.
   const styles = judgeEnabled()

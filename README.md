@@ -808,6 +808,7 @@ npm run pipeline:status                       # sites per status and the last 10
 | `--file` | off | the same, one URL per line (`#` comments ignored) |
 | `--headed` | off | show the browser window |
 | `--channel` | Playwright's Chromium | an installed browser instead: `chrome`, `chrome-beta` or `msedge` |
+| `--judge` | `api` | `claude-code` judges, styles and tags through your local `claude` CLI (see below); same as `SQRAP_JUDGE_BACKEND` |
 
 Each run works on unfinished approved sites first, then captured sites waiting
 for the judge, then discovered sites. Judging a site reserves three AI calls
@@ -859,10 +860,57 @@ wakes. Save as `~/Library/LaunchAgents/com.sqrap.pipeline.plist`, then
 100 sites a night is a suggested starting point; pick the limit and schedule
 that suit your machine and AI budget.
 
-### On Vercel Cron
+### Run it locally for production (Claude Code judge)
 
-Production also runs the pipeline itself: `vercel.json` calls
-`/api/cron/pipeline` every 5 minutes, and each call first counts the sites
+Production processing runs on the owner's machine, from a Fredrin Automation
+that runs `npm run pipeline:local` on an interval. The judge goes through that
+machine's logged-in [Claude Code](https://code.claude.com) in headless mode
+(`claude -p`), i.e. the owner's subscription, so judging costs nothing per
+token, and no API key, gateway or token is needed (none is ever copied
+anywhere: the CLI signs itself in).
+
+```sh
+npm run pipeline:local                       # discover, capture, judge (≤ 50 AI calls), styles, imagery, image embeddings
+npm run pipeline:local -- --limit 10 --no-discover
+npm run pipeline -- --judge claude-code --limit 5   # the normal pipeline with the Claude Code judge
+npm run judge -- --judge claude-code stripe.com --dry-run
+```
+
+One pass: CDN purge retries and the agent usage snapshot (as the cron did),
+discovery (up to 50 new sites, 3 minutes), up to 30 sites through capture →
+judge → style → subpages → tags (two at a time, failed sites re-queued), the
+style and imagery backlog of older public sites (10 and 20), and up to 2,000
+SigLIP image embeddings (at most 15 minutes, on this machine's CPU). Flags:
+`--limit`, `--max-judge` (default 50), `--concurrency` (2), `--no-discover`,
+`--no-embed`. It ends with a summary: captured, judged (published, rejected,
+failed), tagged/styled, embedded, and what is left in the queue.
+
+Every structured call (judge, tags, styles, imagery) is one `claude -p
+--output-format json --json-schema …` process with the same system prompt and
+schema as the API backend; the images are written as JPEG files to a temp
+directory the CLI may only read (`--tools Read`), and the answer goes through
+the same validators and events. Events and `quality_notes` record the model
+as `claude-code` with cost 0, and nothing counts towards `ai_spend`. The judge
+uses Claude Code's `sonnet` alias and tags and styles `haiku` (from
+`SQRAP_JUDGE_MODEL` / `SQRAP_HELPER_MODEL`, mapped to an alias).
+`SQRAP_CLAUDE_BIN` points at another `claude` binary and
+`SQRAP_CLAUDE_TIMEOUT_MS` (default 5 minutes) bounds each call.
+
+When Claude Code reports a usage or rate limit, the run stops its AI work:
+the site being judged goes back to `captured`, the remaining sites stay
+queued, and the command exits 0 (the next run picks up). It exits 1 with one
+line when `claude` is not installed (checked before anything is claimed) or
+not logged in (run `claude`, then `/login`, on that machine).
+
+### On Vercel Cron (off)
+
+The Vercel crons are off: `vercel.json` schedules nothing, and
+`/api/cron/pipeline` and `/api/cron/embed` answer `410` (`disabled`) unless
+`SQRAP_CRON_PIPELINE=1`. To turn them back on, set that variable and restore
+their `crons` entries (every 5 minutes) and `functions` memory (3009 MB) in
+`vercel.json`. What follows describes them when on.
+
+`/api/cron/pipeline` ran every 5 minutes, and each call first counts the sites
 waiting for their home capture:
 
 - **Normal** (fewer than 100 waiting): the call returns at once, claiming

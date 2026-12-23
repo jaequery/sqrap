@@ -3,6 +3,9 @@
 //        [--concurrency 3] [--max-judge 100] [--recapture-older-than 90d]
 //        [--retry-failed] [--prune-rejected] [--watch 6h] [--dry-run]
 //        [--domains a.com,b.com | --file seeds.txt] [--headed] [--channel chrome]
+//        [--judge api|claude-code]
+// --judge claude-code judges, styles and tags through the local `claude` CLI
+// (your Claude Code login) instead of the API; same as SQRAP_JUDGE_BACKEND.
 // --domains/--file seed the listed sites (manual), re-queue failed ones and work
 // on those only; with --headed and --channel chrome that is the desktop run for
 // sites that block datacenter browsers (README "Capture sites that block datacenter browsers").
@@ -15,7 +18,7 @@ import { SOURCES } from "../pipeline/discover/index.js";
 import { readSeedFile } from "../pipeline/discover/seeds.js";
 import { DEFAULTS, parseDuration, runPipeline } from "../pipeline/run.js";
 
-const USAGE = "usage: npm run pipeline -- [--discover] [--sources galleries,search] [--limit N] [--concurrency C] [--max-judge N] [--recapture-older-than 90d] [--retry-failed] [--prune-rejected] [--watch 6h] [--dry-run] [--domains a.com,b.com | --file seeds.txt] [--headed] [--channel chrome]";
+const USAGE = "usage: npm run pipeline -- [--discover] [--sources galleries,search] [--limit N] [--concurrency C] [--max-judge N] [--recapture-older-than 90d] [--retry-failed] [--prune-rejected] [--watch 6h] [--dry-run] [--domains a.com,b.com | --file seeds.txt] [--headed] [--channel chrome] [--judge api|claude-code]";
 
 let values;
 try {
@@ -36,6 +39,7 @@ try {
       file: { type: "string" },
       headed: { type: "boolean", default: false },
       channel: { type: "string" },
+      judge: { type: "string" },
     },
   }));
 } catch (err) {
@@ -73,6 +77,12 @@ if (values.domains !== undefined || values.file !== undefined) {
 // Playwright's own Chromium, or an installed browser by channel name.
 const CHANNELS = ["chrome", "chrome-beta", "msedge"];
 if (values.channel !== undefined && !CHANNELS.includes(values.channel)) fail(`unknown --channel ${values.channel} (use ${CHANNELS.join(", ")})`);
+
+const JUDGES = ["api", "claude-code"];
+if (values.judge !== undefined) {
+  if (!JUDGES.includes(values.judge)) fail(`unknown --judge ${values.judge} (use ${JUDGES.join(", ")})`);
+  process.env.SQRAP_JUDGE_BACKEND = values.judge;
+}
 
 const recapture = values["recapture-older-than"];
 const watch = values.watch;

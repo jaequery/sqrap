@@ -19,6 +19,6 @@ and queried by agents. Next.js App Router, plain JS, deployed on Vercel.
 - Data: Neon Postgres through `lib/db.js` only (`query`, `all`, `get`, `tx`);
   captured images ("shots") in Vercel Blob. See [[pipeline]].
 - Pipeline: `runPipeline` in `pipeline/run.js` discovers, captures, judges,
-  tags and embeds sites; production runs it from Vercel Cron.
+  tags and embeds sites; production runs it on the owner's machine (`npm run pipeline:local`, Claude Code judge); the Vercel crons are off.
 - Agent surfaces: the MCP server (`app/mcp/route.js`) and REST API, both over
   the same reads; see [[agent-api]] and [[embeddings]].

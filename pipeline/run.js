@@ -15,7 +15,7 @@ import { purgeSiteShots, removeShots, removeSiteShots, shotsDir } from "../lib/s
 import { captureHome, captureSubpages, closeBrowser } from "./capture.js";
 import { addCandidate, discover } from "./discover/index.js";
 import { normalizeCandidate } from "./discover/normalize.js";
-import { judgeEnabled, judgeSite, styleSite, tagSite } from "./judge/index.js";
+import { judgeEnabled, judgeSite, stopsAiWork, styleSite, tagSite } from "./judge/index.js";
 
 const STALE_MS = 30 * 60 * 1000; // a transient status untouched this long belongs to a dead run
 const RECYCLE_EVERY = 50; // sites per browser, to keep Chromium's memory in check
@@ -234,14 +234,7 @@ export async function runPipeline(options = {}, { signal } = {}) {
       totals.judgeErrors++;
       give(2);
       say(i, site.domain, `judge error, left captured: ${err.message}`, Date.now() - t, { event: "judge_error" });
-      // Bad credentials, no credits or a model the account may not use: every
-      // later call would fail the same way, so capture only for the rest of the
-      // run instead of spending its limit on judge attempts.
-      if (judgeOn && [401, 402, 403].includes(err.status)) {
-        judgeOn = false;
-        totals.judgeRefused = err.status;
-        log(`warning: the judge was refused (${err.status}); capturing only for the rest of this run`, { event: "judge_refused", status: err.status });
-      }
+      refuseAi(err);
       return;
     }
     if (r.error === "no_capture") {
@@ -268,6 +261,18 @@ export async function runPipeline(options = {}, { signal } = {}) {
     await finish(site, links, i);
   }
 
+  // Bad credentials, no credits, a model the account may not use, no `claude`
+  // or the Claude Code usage limit (stopsAiWork): every later call would fail
+  // the same way, so capture only for the rest of the run instead of spending
+  // its limit on AI attempts. Sites not judged yet stay queued.
+  function refuseAi(err) {
+    if (!judgeOn || !stopsAiWork(err)) return;
+    judgeOn = false;
+    const why = err.code === "usage_limit" ? "usage_limit" : err.status ?? err.code ?? "refused";
+    totals.judgeRefused = why;
+    log(`warning: the judge was refused (${why}: ${String(err.message).split("\n")[0]}); capturing only for the rest of this run`, { event: "judge_refused", status: err.status ?? null, code: err.code ?? null });
+  }
+
   // Gives a just-approved site its styles. A failure leaves the style empty for
   // the style batch (styleNew: the cron route, `npm run judge -- --style-only`).
   async function style(site, i) {
@@ -280,6 +285,7 @@ export async function runPipeline(options = {}, { signal } = {}) {
       say(i, site.domain, r.styles ? `styled ${r.styles.join(", ")}` : `style failed: ${r.error}`, Date.now() - t, { event: r.styles ? "styled" : "style_failed" });
     } catch (err) {
       say(i, site.domain, `style error, left for the style batch: ${err.message}`, Date.now() - t, { event: "style_error" });
+      refuseAi(err);
     }
   }
 
@@ -302,8 +308,10 @@ export async function runPipeline(options = {}, { signal } = {}) {
         totals.tagged++;
         say(i, site.domain, `tagged (${tags.pages.length} pages)`, Date.now() - t, { event: "tagged", pages: tags.pages.length, cost: tags.cost });
       } catch (err) {
-        await recordEvent(site.id, "tag_error", { message: String(err.message).slice(0, 500), run: runId });
+        // A usage limit is not the site's fault: it must not spend one of the site's 3 tagging tries.
+        if (err.code !== "usage_limit") await recordEvent(site.id, "tag_error", { message: String(err.message).slice(0, 500), run: runId });
         say(i, site.domain, `tagging failed, will retry next run: ${err.message}`, Date.now() - t, { event: "tag_error" });
+        refuseAi(err);
       }
     } finally {
       await moveSite(site.id, "capturing", "approved");

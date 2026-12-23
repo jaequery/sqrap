@@ -80,12 +80,22 @@ const MODES = {
 // off at maxDuration without ending its promise stops blocking the instance.
 let runningSince = 0;
 
+// Off unless SQRAP_CRON_PIPELINE=1: production processing runs on the owner's
+// machine (`npm run pipeline:local` from a Fredrin Automation), and vercel.json
+// no longer schedules this route. To turn it back on, set the variable and
+// restore its entry under "crons" (and "functions" memory) in vercel.json.
+const cronDisabled = () => Response.json(
+  { error: { code: "disabled", message: "The Vercel pipeline cron is disabled; processing runs locally via `npm run pipeline:local`. Set SQRAP_CRON_PIPELINE=1 to turn it back on." } },
+  { status: 410, headers: { "Cache-Control": "no-store" } },
+);
+
 // Vercel Cron calls this with `Authorization: Bearer $CRON_SECRET`.
 export async function GET(request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response("Not found", { status: 404 });
   }
+  if (process.env.SQRAP_CRON_PIPELINE !== "1") return cronDisabled();
   const started = Date.now();
   const noStore = { headers: { "Cache-Control": "no-store" } };
   if (started - runningSince < maxDuration * 1000) return Response.json({ data: { skipped: "a run is still going in this instance" } }, noStore);

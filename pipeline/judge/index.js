@@ -13,6 +13,7 @@ import { publicSites } from "../../lib/queries.js";
 import { reindexSite } from "../../lib/search.js";
 import { purgeSiteShots } from "../../lib/shots.js";
 import { isCuratedSource } from "../discover/curated-sources.js";
+import { askClaudeCode, CLAUDE_CODE_MODEL, ClaudeCodeMissing } from "./claude-code.js";
 import { imageBlock } from "./images.js";
 import { IMAGERY_SYSTEM, JUDGE_SYSTEM, STYLE_SYSTEM, TAG_SYSTEM, judgeUserText } from "./prompt.js";
 import {
@@ -25,9 +26,24 @@ import {
 // into .env.local by `vercel env pull` locally (valid 12 hours). A key the
 // gateway refuses (401) falls back to the OIDC token (lib/gateway-auth.js).
 const GATEWAY_URL = "https://ai-gateway.vercel.sh";
-export const viaGateway = () => !process.env.ANTHROPIC_API_KEY;
-export const judgeEnabled = () =>
+//
+// SQRAP_JUDGE_BACKEND=claude-code (`--judge claude-code` on `npm run pipeline`
+// and `npm run judge`, always on in `npm run pipeline:local`) sends the same
+// calls through the local `claude` CLI instead (./claude-code.js): the
+// owner's subscription, recorded as model "claude-code" at cost 0.
+export const judgeBackend = () => (process.env.SQRAP_JUDGE_BACKEND === "claude-code" ? "claude-code" : "api");
+export const viaClaudeCode = () => judgeBackend() === "claude-code";
+export const viaGateway = () => !viaClaudeCode() && !process.env.ANTHROPIC_API_KEY;
+export const judgeEnabled = () => viaClaudeCode() ||
   !!(process.env.ANTHROPIC_API_KEY || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || process.env.VERCEL);
+// The model name events and quality notes record for a call to `model`.
+export const modelLabel = (model) => (viaClaudeCode() ? CLAUDE_CODE_MODEL : model);
+// An error after which every later AI call of the run would fail the same way:
+// refused credentials or credits (401/402/403), no credentials, no `claude`,
+// or the Claude Code subscription's usage limit. The run stops its AI work and
+// leaves the remaining sites queued.
+export const stopsAiWork = (err) =>
+  [401, 402, 403].includes(err?.status) || err instanceof JudgeDisabled || err instanceof ClaudeCodeMissing || err?.code === "usage_limit";
 // Gateway ids look like "anthropic/claude-sonnet-5.5"; Anthropic ids like "claude-sonnet-5-5".
 const toGatewayId = (m) => (m.includes("/") ? m : `anthropic/${m.replace(/-(\d+)-(\d+)$/, "-$1.$2")}`);
 const toAnthropicId = (m) => m.replace(/^anthropic\//, "").replace(/-(\d+)\.(\d+)$/, "-$1-$2");
@@ -83,6 +99,7 @@ async function getClient() {
 /* ---------- Usage and cost ---------- */
 
 export function costOf(usage, model = judgeModel()) {
+  if (viaClaudeCode()) return 0; // the subscription, not per-token
   const [inp, out] = PRICES[toAnthropicId(model)] ?? PRICES["claude-sonnet-5-5"];
   return ((usage.input_tokens ?? 0) * inp + (usage.cache_creation_input_tokens ?? 0) * inp * 1.25 +
     (usage.cache_read_input_tokens ?? 0) * inp * 0.1 + (usage.output_tokens ?? 0) * out) / 1e6;
@@ -101,6 +118,7 @@ function addUsage(total, u) {
 // with `validate`, and retries once on an invalid answer. Throws SchemaError
 // after the second invalid answer; API errors propagate after the SDK's retries.
 async function ask({ system, content, schema, validate, effort, usage, model = judgeModel() }) {
+  if (viaClaudeCode()) return askViaClaudeCode({ system, content, schema, validate, usage, model });
   // The server-side fallback beta is Anthropic-only; the gateway routes on its own.
   const fallback = !viaGateway() && FALLBACK_MODELS.has(model);
   let lastError;
@@ -134,6 +152,21 @@ async function ask({ system, content, schema, validate, effort, usage, model = j
         throw new SchemaError("answer is not JSON");
       }
       return validate(parsed);
+    } catch (err) {
+      if (!(err instanceof SchemaError)) throw err;
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
+
+// ask() through the local `claude` CLI: the CLI validates against the schema
+// itself; our validator checks again and one invalid answer is retried.
+async function askViaClaudeCode({ system, content, schema, validate, usage, model }) {
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return validate(await askClaudeCode({ system, content, schema, model, usage }));
     } catch (err) {
       if (!(err instanceof SchemaError)) throw err;
       lastError = err;
@@ -202,7 +235,7 @@ export async function judgeSite(siteOrId, { dryRun = false } = {}) {
     if (err instanceof SchemaError) {
       await upsertSite({ domain: site.domain, status: "failed", lastError: `judge_schema: ${err.message}`.slice(0, 500), judgedAt: new Date().toISOString() });
       if (site.approved_at) await purgeSiteShots(site.id);
-      await recordEvent(site.id, "judge_failed", { code: "schema", message: err.message, model: judgeModel(), usage, cost });
+      await recordEvent(site.id, "judge_failed", { code: "schema", message: err.message, model: modelLabel(judgeModel()), usage, cost });
       return { site: await getSite(site.id), status: "failed", error: err.message, usage, cost };
     }
     // API or local error: leave the site as it was so a later run retries it,
@@ -210,7 +243,7 @@ export async function judgeSite(siteOrId, { dryRun = false } = {}) {
     // The SDK's message already starts with the HTTP status ("402 {...}").
     const message = String(err.message).replace(new RegExp(`^${err.status ?? "-"}\\s+`), "");
     await upsertSite({ domain: site.domain, status: previousStatus, lastError: `judge_error: ${err.status ?? "-"} ${message.slice(0, 200)}` });
-    await recordEvent(site.id, "judge_error", { message: String(err.message).slice(0, 500), status: err.status ?? null, model: judgeModel(), usage, cost });
+    await recordEvent(site.id, "judge_error", { message: String(err.message).slice(0, 500), status: err.status ?? null, model: modelLabel(judgeModel()), usage, cost });
     throw err;
   }
 
@@ -220,7 +253,7 @@ export async function judgeSite(siteOrId, { dryRun = false } = {}) {
   if (dryRun) return { site, status, minQuality: bar, judgement, usage, cost };
 
   const now = new Date().toISOString();
-  const notes = { scores: judgement.scores, reasons: judgement.verdict_reasons, model: judgeModel(), min_quality: bar };
+  const notes = { scores: judgement.scores, reasons: judgement.verdict_reasons, model: modelLabel(judgeModel()), min_quality: bar };
   if (!judgement.capture_ok) {
     // A bad capture counts as a capture attempt, so `--retry-failed` gives up
     // on a site whose captures keep coming out wrong instead of retrying forever.
@@ -244,7 +277,7 @@ export async function judgeSite(siteOrId, { dryRun = false } = {}) {
   await recordEvent(site.id, "judged", {
     status, quality: judgement.quality, capture_ok: judgement.capture_ok,
     ...(judgement.capture_ok ? {} : { capture_problem: judgement.capture_problem }),
-    model: judgeModel(), usage, cost,
+    model: modelLabel(judgeModel()), usage, cost,
   });
   return { site: await getSite(site.id), status, judgement, usage, cost };
 }
@@ -309,7 +342,7 @@ export async function tagSite(siteOrId, { dryRun = false } = {}) {
 
   const cost = costOf(usage, helperModel());
   if (!dryRun) await reindexSite(site.id);
-  if (!dryRun) await recordEvent(site.id, "tagged", { pages: result.length, sections: result.reduce((n, p) => n + Object.keys(p.sections).length, 0), model: helperModel(), usage, cost });
+  if (!dryRun) await recordEvent(site.id, "tagged", { pages: result.length, sections: result.reduce((n, p) => n + Object.keys(p.sections).length, 0), model: modelLabel(helperModel()), usage, cost });
   return { pages: result, usage, cost };
 }
 
@@ -347,20 +380,20 @@ export async function styleSite(siteOrId, { dryRun = false } = {}) {
     content.push({ type: "text", text: judgeUserText({ domain: site.domain, title: page.title, hasDesktop: !!screens.desktop, hasMobile: !!screens.mobile, task }) });
     ({ styles } = await ask({ system: STYLE_SYSTEM, content, schema: STYLE_SCHEMA, validate: validateStyle, effort: "low", usage, model: helperModel() }));
   } catch (err) {
-    if (err instanceof SchemaError) return failed(err.message, { code: "schema", message: err.message, model: helperModel() });
+    if (err instanceof SchemaError) return failed(err.message, { code: "schema", message: err.message, model: modelLabel(helperModel()) });
     // A request the API refuses for this site (a 400 or 413 for its images) is
     // a failed attempt too, so the batch gives up on it; credentials, rate
     // limits and outages are not the site's fault.
     if (!dryRun && err.status >= 400 && err.status < 500 && ![401, 402, 403, 408, 429].includes(err.status)) {
       await run("UPDATE sites SET style_attempts = style_attempts + 1 WHERE id = @id", { id: site.id });
     }
-    if (!dryRun) await recordEvent(site.id, "style_error", { message: String(err.message).slice(0, 500), status: err.status ?? null, model: helperModel(), usage, cost: costOf(usage, helperModel()) });
+    if (!dryRun) await recordEvent(site.id, "style_error", { message: String(err.message).slice(0, 500), status: err.status ?? null, model: modelLabel(helperModel()), usage, cost: costOf(usage, helperModel()) });
     throw err;
   }
   const cost = costOf(usage, helperModel());
   if (!dryRun) {
     await run("UPDATE sites SET style = @styles, styled_at = @now, style_attempts = 0 WHERE id = @id", { styles, now: new Date().toISOString(), id: site.id });
-    await recordEvent(site.id, "styled", { styles, model: helperModel(), usage, cost });
+    await recordEvent(site.id, "styled", { styles, model: modelLabel(helperModel()), usage, cost });
   }
   return { site, styles, usage, cost };
 }
@@ -376,7 +409,7 @@ export function unstyledSites(limit, skip = []) {
 
 // The cron step and `npm run judge -- --style-only`: styles up to `limit`
 // unstyled public sites one at a time, stopping at `signal`. Credentials or
-// quota errors (401/402/403) end the batch; another API error skips the site,
+// quota errors (stopsAiWork) end the batch; another API error skips the site,
 // which the next batch tries again (a refused request counts as an attempt).
 // Returns the totals.
 export async function styleNew({ limit = 10, signal, log = () => {} } = {}) {
@@ -395,7 +428,7 @@ export async function styleNew({ limit = 10, signal, log = () => {} } = {}) {
     } catch (err) {
       totals.errors++;
       log(`error    ${site.domain}: ${err.message}`);
-      if ([401, 402, 403].includes(err.status) || err instanceof JudgeDisabled) break;
+      if (stopsAiWork(err)) break;
     }
   }
   return totals;
@@ -449,18 +482,18 @@ export async function labelPageImagery(pageOrId, { dryRun = false } = {}) {
       effort: "low", usage, model: helperModel(),
     }));
   } catch (err) {
-    if (err instanceof SchemaError) return failed(err.message, { code: "schema", message: err.message, model: helperModel() });
+    if (err instanceof SchemaError) return failed(err.message, { code: "schema", message: err.message, model: modelLabel(helperModel()) });
     // As in styleSite: a request the API refuses for this page counts as an attempt.
     if (!dryRun && err.status >= 400 && err.status < 500 && ![401, 402, 403, 408, 429].includes(err.status)) {
       await run("UPDATE pages SET imagery_attempts = imagery_attempts + 1 WHERE id = @id", { id: page.id });
     }
-    if (!dryRun) await recordEvent(page.site_id, "imagery_error", { page: page.path, message: String(err.message).slice(0, 500), status: err.status ?? null, model: helperModel(), usage, cost: costOf(usage, helperModel()) });
+    if (!dryRun) await recordEvent(page.site_id, "imagery_error", { page: page.path, message: String(err.message).slice(0, 500), status: err.status ?? null, model: modelLabel(helperModel()), usage, cost: costOf(usage, helperModel()) });
     throw err;
   }
   const cost = costOf(usage, helperModel());
   if (!dryRun) {
     await setPageImagery(page.id, imagery);
-    await recordEvent(page.site_id, "imagery", { page: page.path, imagery: imagery.primary, model: helperModel(), usage, cost });
+    await recordEvent(page.site_id, "imagery", { page: page.path, imagery: imagery.primary, model: modelLabel(helperModel()), usage, cost });
   }
   return { page, imagery, usage, cost };
 }
@@ -478,7 +511,7 @@ export function unlabeledPages(limit, skip = []) {
 
 // The cron step and `npm run judge -- --imagery-only`: labels up to `limit`
 // unlabeled pages of public sites one at a time, stopping at `signal`.
-// Credentials or quota errors (401/402/403) end the batch; another API error
+// Credentials or quota errors (stopsAiWork) end the batch; another API error
 // skips the page, which the next batch tries again. Returns the totals.
 export async function imageryNew({ limit = 10, signal, log = () => {} } = {}) {
   const totals = { labeled: 0, failed: 0, errors: 0, cost: 0 };
@@ -497,7 +530,7 @@ export async function imageryNew({ limit = 10, signal, log = () => {} } = {}) {
     } catch (err) {
       totals.errors++;
       log(`error    ${where}: ${err.message}`);
-      if ([401, 402, 403].includes(err.status) || err instanceof JudgeDisabled) break;
+      if (stopsAiWork(err)) break;
     }
   }
   return totals;

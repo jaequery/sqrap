@@ -6,15 +6,18 @@
 // --style-only writes nothing but the sites' styles (never status, quality,
 // name or description); without a site it styles public sites that have none.
 //        npm run judge -- --imagery-only [--limit N]
+// Any form takes --judge claude-code to call the local `claude` CLI (your
+// Claude Code login) instead of the API; same as SQRAP_JUDGE_BACKEND=claude-code.
 // --imagery-only labels the image treatment and hero of public sites' pages
 // that have none (the cron does the same a few pages per run).
 import "./env.js";
 import { listSites } from "../lib/db.js";
+import { claudeCodeVersion } from "../pipeline/judge/claude-code.js";
 import {
-  helperModel, imageryNew, judgeEnabled, judgeModel, judgeSite, minQuality, minQualityCurated, styleNew, styleSite, tagSite,
+  helperModel, imageryNew, judgeEnabled, judgeModel, stopsAiWork, viaClaudeCode, judgeSite, minQuality, minQualityCurated, styleNew, styleSite, tagSite,
 } from "../pipeline/judge/index.js";
 
-const USAGE = "usage: npm run judge -- <siteId|domain> [--dry-run] | --all-captured [--limit N] | --retag <siteId|domain> | --style-only [<siteId|domain> ...] [--limit N] [--dry-run] | --imagery-only [--limit N]";
+const USAGE = "usage: npm run judge -- <siteId|domain> [--dry-run] | --all-captured [--limit N] | --retag <siteId|domain> | --style-only [<siteId|domain> ...] [--limit N] [--dry-run] | --imagery-only [--limit N]; any form takes --judge api|claude-code";
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith("--")));
@@ -23,8 +26,25 @@ const valueOf = (flag) => {
   return i >= 0 && args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : null;
 };
 const limitArg = valueOf("--limit");
-const positional = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--limit");
+const judgeArg = valueOf("--judge");
+const positional = args.filter((a, i) => !a.startsWith("--") && !["--limit", "--judge"].includes(args[i - 1]));
 const dryRun = flags.has("--dry-run");
+
+if (flags.has("--judge")) {
+  if (!["api", "claude-code"].includes(judgeArg)) {
+    console.error(`--judge must be api or claude-code\n${USAGE}`);
+    process.exit(2);
+  }
+  process.env.SQRAP_JUDGE_BACKEND = judgeArg;
+}
+if (viaClaudeCode()) {
+  try {
+    console.error(`judging through Claude Code ${await claudeCodeVersion()}`);
+  } catch (err) {
+    console.error(err.message);
+    process.exit(1);
+  }
+}
 
 if (!judgeEnabled()) {
   console.error("No AI credentials: run `vercel env pull` (OIDC token for AI Gateway) or set AI_GATEWAY_API_KEY or ANTHROPIC_API_KEY.");
@@ -134,6 +154,11 @@ for (const target of targets) {
   } catch (err) {
     console.error(`error    ${target}: ${err.message}`);
     code = 1;
+    // A usage limit, refused credentials or no `claude`: the rest would fail too.
+    if (stopsAiWork(err)) {
+      console.error("stopping: every later call would fail the same way; the remaining sites stay as they are");
+      break;
+    }
   }
 }
 console.error(`total: ${tokens} tokens, about ${money(spent)}`);

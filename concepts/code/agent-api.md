@@ -17,5 +17,5 @@ resource:
 - REST endpoints go through `agentResponse` in `lib/agent-api.js` (503 for
   `EmbeddingsDisabled`). `agentMatch` is find_designs; `agentSimilar` is find_similar.
 - `chargeAnon` fails closed: no Redis on Vercel refuses keyless calls at once
-  (protects gateway spend); `chargeCall` lets calls through on a Redis error.
+  (caps keyless load); `chargeCall` lets calls through on a Redis error.
 - Long-lived streams: see [[mcp-listen-streams]].

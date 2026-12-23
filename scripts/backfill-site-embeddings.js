@@ -1,14 +1,18 @@
-// Embeds the text of public sites that have no site text vector yet, or whose
-// text changed since it was made (pipeline/embed-sites.js), for find_designs.
+// Embeds the text of public sites that have no site text vector yet, whose
+// text changed since it was made, or whose vector is of another model
+// (pipeline/embed-sites.js), for find_designs. The model (BGE small,
+// lib/text-embed.js) runs on this machine: no key, no cost. After a model
+// change (TEXT_EMBED_MODEL in lib/embed-model.js) every site is pending, so
+// this is the one-time re-embed: `npm run embed:sites -- --yes`.
 //
-// Without --yes it is a dry run: it embeds 50 pending sites without storing
-// them, and prints what they cost and the estimated cost of everything pending.
-// With --yes it embeds everything pending. State is in the database, so it is
-// safe to stop and run again.
+// Without --yes it is a dry run: it embeds up to 50 pending sites without
+// storing them and prints how long they took. With --yes it embeds everything
+// pending. State is in the database, so it is safe to stop and run again.
 // Usage: npm run embed:sites [-- --yes] [--batch 48] [--limit N]
 import "./env.js";
 import { parseArgs } from "node:util";
-import { embeddingsEnabled } from "../lib/embeddings.js";
+import { all } from "../lib/db.js";
+import { TEXT_EMBED_MODEL } from "../lib/embeddings.js";
 import { countPendingSites, embedSites, pendingSites, SITE_BATCH, sweepStaleSites } from "../pipeline/embed-sites.js";
 
 const SAMPLE = 50;
@@ -18,13 +22,15 @@ const { values } = parseArgs({
 const batch = Math.min(SITE_BATCH, Math.max(1, Number.parseInt(values.batch, 10) || SITE_BATCH));
 const limit = values.limit ? Math.max(1, Number.parseInt(values.limit, 10) || 1) : Infinity;
 
-if (!embeddingsEnabled()) {
-  console.error("No AI Gateway credentials: run `vercel env pull` (OIDC token) or set AI_GATEWAY_API_KEY.");
+if (!process.env.DATABASE_URL) {
+  console.error("DATABASE_URL is not set (run `vercel env pull`, or put it in .env.local)");
   process.exit(1);
 }
 
 const pending = await countPendingSites();
-console.log(`pending: ${pending} sites`);
+const stale = await all("SELECT model, count(*) AS n FROM site_embeddings WHERE model <> @model GROUP BY model ORDER BY model", { model: TEXT_EMBED_MODEL });
+console.log(`model: ${TEXT_EMBED_MODEL}`);
+console.log(`pending: ${pending} sites${stale.length ? ` (stale vectors of ${stale.map((r) => `${r.model}: ${r.n}`).join(", ")})` : ""}`);
 
 if (!values.yes) {
   const rows = await pendingSites(SAMPLE);
@@ -32,23 +38,23 @@ if (!values.yes) {
     console.log("dry run: no pending sites to sample");
     process.exit(0);
   }
+  const started = Date.now();
   const r = await embedSites(rows, { dryRun: true, log: console.log });
-  const each = r.embedded ? r.cost / r.embedded : 0;
-  console.log(`dry run: embedded ${r.embedded} of ${rows.length} sites (not stored), ${r.failed} failed, ${r.skipped} skipped, cost $${r.cost.toFixed(4)}`);
-  console.log(`estimated total for ${pending} pending sites: $${(each * pending).toFixed(4)} ($${each.toFixed(6)} each)`);
+  const seconds = (Date.now() - started) / 1000;
+  console.log(`dry run: embedded ${r.embedded} of ${rows.length} sites (not stored) in ${seconds.toFixed(1)}s (model load included), ${r.failed} failed, ${r.skipped} skipped`);
   console.log("Run again with --yes to embed them all.");
   process.exit((r.failed || r.skipped) && !r.embedded ? 1 : 0);
 }
 
 const swept = await sweepStaleSites();
 if (swept) console.log(`removed ${swept} vectors of sites no longer public`);
+const started = Date.now();
 const failed = new Set();
 let refused = 0;
 let skipped = 0;
 let left = limit;
 let done = 0;
 let embedded = 0;
-let cost = 0;
 while (left > 0) {
   const rows = await pendingSites(Math.min(batch, left), failed);
   if (!rows.length) break;
@@ -57,10 +63,9 @@ while (left > 0) {
   refused += r.failed;
   skipped += r.skipped;
   embedded += r.embedded;
-  cost += r.cost;
   done += rows.length;
   left -= rows.length;
-  console.log(`  sites: ${done}/${pending} done, ${embedded} embedded, ${refused} failed, ${skipped} skipped, $${cost.toFixed(4)} so far`);
+  console.log(`  sites: ${done}/${pending} done, ${embedded} embedded, ${refused} failed, ${skipped} skipped`);
 }
-console.log(`done: $${cost.toFixed(4)}${refused ? `, ${refused} refused (retried on later runs, up to 3 attempts)` : ""}${skipped ? `, ${skipped} skipped (timeout or outage; run again)` : ""}`);
+console.log(`done: ${embedded} embedded in ${((Date.now() - started) / 1000).toFixed(1)}s${refused ? `, ${refused} refused (retried on later runs, up to 3 attempts)` : ""}${skipped ? `, ${skipped} skipped (run again)` : ""}`);
 if (failed.size) process.exitCode = 1;

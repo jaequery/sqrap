@@ -4,18 +4,20 @@
 // page patterns and section types captured on it), in `site_embeddings`
 // (db/migrations/017).
 //
-// Used by the cron route (embedSitesNew: newest approvals first, a small
-// time-boxed batch per run) and scripts/backfill-site-embeddings.js. State is
+// The vectors come from the local text model (BGE small, lib/text-embed.js):
+// no key, no cost. Used by `npm run pipeline:local` and the (disabled) cron
+// route (embedSitesNew: newest approvals first, a time-boxed batch per run) and
+// scripts/backfill-site-embeddings.js. State is
 // in the database, so both can stop anywhere and pick up where they left off.
 // A site is pending when it has no vector, when its text changed since its
-// vector was made (a new page, styles), or when it failed fewer than
-// MAX_ATTEMPTS times.
+// vector was made (a new page, styles), when its vector is of another model
+// (TEXT_EMBED_MODEL changed), or when it failed fewer than MAX_ATTEMPTS times.
 import { all, run, tx } from "../lib/db.js";
 import { EmbeddingsDisabled, embedTexts, TEXT_EMBED_MODEL, vectorText } from "../lib/embeddings.js";
 import { publicSites } from "../lib/queries.js";
 
 export const MAX_ATTEMPTS = 3;
-// Texts per gateway call (Cohere takes at most 96).
+// Texts per embedTexts call (and per transaction that stores them).
 export const SITE_BATCH = 48;
 
 // The document embedded for site `s`. NULL parts drop out of concat_ws.
@@ -75,13 +77,17 @@ function save(r, { vector = null, error = null }) {
       last_error = excluded.last_error, created_at = excluded.created_at`, params);
 }
 
-const refused = (err) => err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
+// A text the model cannot embed: the local model fails the same way every time
+// (an error with no status, and no `code` as a database or network error has),
+// as does an HTTP 4xx other than a timeout or rate limit.
+const refused = (err) => (err.status == null ? !err.code : err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429);
 const outOfTime = (err, signal) => signal?.aborted || err.name === "AbortError" || err.name === "TimeoutError";
 
-// Embeds `rows` (from pendingSites) in gateway calls of SITE_BATCH. Returns
-// { embedded, failed, skipped, cost, failedIds }: `failed` texts the gateway
-// refused (a failed attempt), `skipped` ones a timeout, rate limit or outage
-// left for the next run; `failedIds` has both. With dryRun nothing is written.
+// Embeds `rows` (from pendingSites) in calls of SITE_BATCH. Returns
+// { embedded, failed, skipped, cost, failedIds }: `failed` texts the model
+// refused (a failed attempt), `skipped` ones a timeout or error left for the
+// next run; `failedIds` has both. With dryRun nothing is written. A model that
+// cannot load (EmbeddingsDisabled) ends the whole run.
 export async function embedSites(rows, { dryRun = false, signal, log = () => {} } = {}) {
   const out = { embedded: 0, failed: 0, skipped: 0, cost: 0, failedIds: [] };
   const skip = (r, message, refusedText = false) => {
@@ -102,7 +108,7 @@ export async function embedSites(rows, { dryRun = false, signal, log = () => {} 
     try {
       await embed(batch);
     } catch (err) {
-      if ([401, 402, 403].includes(err.status) || err instanceof EmbeddingsDisabled) throw err;
+      if (err instanceof EmbeddingsDisabled) throw err;
       if (outOfTime(err, signal)) { for (const r of batch) skip(r, "timed out"); break; }
       if (!refused(err)) { for (const r of batch) skip(r, err.message); continue; }
       // One bad text fails the whole call: try them one by one, so only it is charged.

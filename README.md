@@ -999,6 +999,7 @@ says so. Browsers without image clipboard support show no Copy button.
 | `GET /api/sections?type&…same filters…&cursor&limit=36` | section crops |
 | `GET /api/similar?id&kind&type&platform&limit=24` | "More like this": sections or screens of other public sites that look like the section or home-page screen `id` (see Similarity search) |
 | `GET /api/similar-sites?id&limit=12` | "Similar sites": other public sites whose text vector is closest to site `id`'s (see Similarity search) |
+| `GET /api/related?q&kind=sites\|screens\|sections&…same filters…` | "Closest matches" under a search with few keyword results: items of the public sites whose text vector is closest to `q` (see Closest matches by meaning) |
 | `GET /api/suggest?q` | up to 8 suggestions for the search box: page patterns, section types, industries, then sites |
 | `GET /shots/<siteId>/<file>.webp` | a captured image of a public site, cached as immutable (any site for the admin, uncached) |
 
@@ -1017,6 +1018,33 @@ come from its dominant color and palette (`lib/color.js`); capture sets them,
 and `npm run color:backfill` fills screens captured before they existed.
 `country` is an ISO 3166-1 alpha-2 code from the judge, and `style` one of the
 site's styles (see Judge and tag).
+
+### Closest matches by meaning
+
+When a search in the sites, screens or sections view finds fewer than 6
+keyword matches and `q` has at least 3 characters, the browse UI waits for
+typing to pause (400 ms) and asks `GET /api/related` for the closest designs by
+meaning. They appear under the keyword results as "Closest matches", leaving
+out any item already shown; with no keyword match at all a short "No exact
+matches" line replaces the empty state. The result count keeps counting keyword
+matches only. A change of view, filter or query aborts the request, and any
+failure (the model still loading, a timeout, a 429, no site vectors yet)
+leaves the keyword results or the empty state as they were. Keyword search
+itself is unchanged.
+
+`/api/related` (`relatedItems` in `lib/related.js`) embeds `q` as a search
+query with BGE small, the model of the site text vectors (`site_embeddings`,
+see Similarity search), and ranks public sites by cosine similarity, using
+find_designs' queries (`matchSiteSignals`, `matchScreens`, `matchSections`) but
+with every filter held: none is ever relaxed. Sites need a similarity of at
+least `RELATED_FLOOR` (0.6, chosen on real queries and gibberish; the comment
+there records how), so gibberish gets nothing. Screens and sections come from
+the 24 closest sites, one per site before a second. It answers `{ data: {
+items, total } }` in the browse card shapes, at most 24, takes `kind` (default
+`sites`) and the list filters, answers 400 for a `q` outside 3 to 100
+characters, 503 while the text model cannot run, allows 30 requests a minute
+per client address (checked before embedding), is cached for 5 minutes, needs
+no key and charges no agent quota. Robots are asked to stay off it.
 
 Sites captured before agent images existed get them from their stored images
 with `npm run agent:backfill` (public sites only; re-run it after approving

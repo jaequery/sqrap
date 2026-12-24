@@ -15,11 +15,12 @@ const AI_BOTS = [
   "Google-Extended", "Applebot-Extended", "CCBot", "Bytespider", "meta-externalagent",
 ];
 
-// Signed-in, admin and write-only surfaces. The public browse API, /api/v1
+// Signed-in, admin and write-only surfaces, and /api/related (it embeds each
+// query on the server CPU). The rest of the public browse API, /api/v1
 // (keyed, with its OpenAPI spec), /mcp and the markdown catalog stay open.
 const PRIVATE = [
   "/admin", "/api/admin", "/api/auth", "/api/account", "/api/likes", "/api/boards",
-  "/api/operator", "/api/cron", "/api/clicks", "/api/removal",
+  "/api/operator", "/api/cron", "/api/clicks", "/api/removal", "/api/related",
 ];
 
 export function GET(request) {

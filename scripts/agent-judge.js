@@ -22,6 +22,7 @@ const fail = (message, code = 1) => {
   console.error(message);
   process.exit(code);
 };
+process.stdout.on("error", () => process.exit(0)); // a reader like `head` left
 const args = process.argv.slice(2);
 let waitSeconds = 90;
 const flag = args.indexOf("--wait");

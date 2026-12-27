@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { INDUSTRIES, PAGE_PATTERNS, SECTION_TYPES } from "../../lib/taxonomy";
+import Mark from "../Mark";
 
 // The admin (local, or a signed-in admin account; lib/admin.js). View state lives in the hash: #/queue, #/discovered,
 // #/approved, #/rejected, #/removals, #/clicks, #/stats, #/bots, #/seeds, #/users and #/site/<id>; anything else
@@ -93,10 +94,7 @@ export default function Admin() {
     <div className="layout admin">
       <aside className="sidebar" aria-label="Admin">
         <a className="logo" href="/" aria-label="Sqrap home">
-          <svg viewBox="0 0 46 46" aria-hidden="true">
-            <circle cx="23" cy="23" r="20.5" fill="none" stroke="currentColor" strokeWidth="4" />
-            <path d="M28.5 16.5c-1.2-1.6-3.2-2.5-5.5-2.5-3.1 0-5.5 1.9-5.5 4.4 0 5.6 11.5 3.5 11.5 9.3 0 2.6-2.6 4.8-6 4.8-2.5 0-4.6-1-5.8-2.8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Mark />
         </a>
         <nav className="nav">
           {TABS.map(([key, label]) => (

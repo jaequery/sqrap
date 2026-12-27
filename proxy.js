@@ -70,8 +70,9 @@ async function record(request, bot, surface) {
   await recordBotHit({ bot, surface, mcp });
 }
 
-// Everything but Next's assets, the screenshots and the site's own API (the
-// agent API under /api/v1 is matched separately). Covers / and /agents.
+// Everything but Next's assets, the site icons, the screenshots and the site's
+// own API (the agent API under /api/v1 is matched separately). Covers / and
+// /agents.
 export const config = {
-  matcher: ["/((?!_next/|shots/|api/|favicon\\.ico).*)", "/api/v1/:path*"],
+  matcher: ["/((?!_next/|shots/|api/|favicon\\.ico|icon\\.svg$|apple-icon\\.png$).*)", "/api/v1/:path*"],
 };

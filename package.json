@@ -18,6 +18,8 @@
     "style:calibrate": "node scripts/style-calibration.js",
     "pipeline": "node scripts/pipeline.js",
     "pipeline:local": "node scripts/pipeline-local.js",
+    "pipeline:cloud": "node scripts/pipeline-cloud.js",
+    "agent:judge": "node scripts/agent-judge.js",
     "pipeline:status": "node scripts/pipeline-status.js",
     "search:reindex": "node scripts/search-reindex.js",
     "color:backfill": "node scripts/color-backfill.js",

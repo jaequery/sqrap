@@ -13,6 +13,7 @@ import { publicSites } from "../../lib/queries.js";
 import { reindexSite } from "../../lib/search.js";
 import { purgeSiteShots } from "../../lib/shots.js";
 import { isCuratedSource } from "../discover/curated-sources.js";
+import { AGENT_MODEL, askAgent } from "./agent.js";
 import { askClaudeCode, CLAUDE_CODE_MODEL, ClaudeCodeMissing } from "./claude-code.js";
 import { imageBlock } from "./images.js";
 import { IMAGERY_SYSTEM, JUDGE_SYSTEM, STYLE_SYSTEM, TAG_SYSTEM, judgeUserText } from "./prompt.js";
@@ -31,19 +32,29 @@ const GATEWAY_URL = "https://ai-gateway.vercel.sh";
 // and `npm run judge`, always on in `npm run pipeline:local`) sends the same
 // calls through the local `claude` CLI instead (./claude-code.js): the
 // owner's subscription, recorded as model "claude-code" at cost 0.
-export const judgeBackend = () => (process.env.SQRAP_JUDGE_BACKEND === "claude-code" ? "claude-code" : "api");
+//
+// SQRAP_JUDGE_BACKEND=agent (always on in `npm run pipeline:cloud`) hands them
+// to the agent that started the run, through a file mailbox (./agent.js):
+// recorded as model "fredrin-agent" at cost 0.
+export const JUDGE_BACKENDS = ["api", "claude-code", "agent"];
+export const judgeBackend = () => (JUDGE_BACKENDS.includes(process.env.SQRAP_JUDGE_BACKEND) ? process.env.SQRAP_JUDGE_BACKEND : "api");
 export const viaClaudeCode = () => judgeBackend() === "claude-code";
-export const viaGateway = () => !viaClaudeCode() && !process.env.ANTHROPIC_API_KEY;
-export const judgeEnabled = () => viaClaudeCode() ||
+export const viaAgent = () => judgeBackend() === "agent";
+export const viaGateway = () => judgeBackend() === "api" && !process.env.ANTHROPIC_API_KEY;
+export const judgeEnabled = () => judgeBackend() !== "api" ||
   !!(process.env.ANTHROPIC_API_KEY || process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || process.env.VERCEL);
 // The model name events and quality notes record for a call to `model`.
-export const modelLabel = (model) => (viaClaudeCode() ? CLAUDE_CODE_MODEL : model);
+export const modelLabel = (model) => (viaAgent() ? AGENT_MODEL : viaClaudeCode() ? CLAUDE_CODE_MODEL : model);
 // An error after which every later AI call of the run would fail the same way:
 // refused credentials or credits (401/402/403), no credentials, no `claude`,
-// or the Claude Code subscription's usage limit. The run stops its AI work and
+// the Claude Code subscription's usage limit, or an agent that stopped
+// answering. The run stops its AI work and
 // leaves the remaining sites queued.
 export const stopsAiWork = (err) =>
-  [401, 402, 403].includes(err?.status) || err instanceof JudgeDisabled || err instanceof ClaudeCodeMissing || err?.code === "usage_limit";
+  [401, 402, 403].includes(err?.status) || err instanceof JudgeDisabled || err instanceof ClaudeCodeMissing || answererGone(err);
+// The one answering ran out or went away, which is never the site's fault: it
+// must not spend one of the site's tries.
+export const answererGone = (err) => err?.code === "usage_limit" || err?.code === "agent_gone";
 // Gateway ids look like "anthropic/claude-sonnet-5.5"; Anthropic ids like "claude-sonnet-5-5".
 const toGatewayId = (m) => (m.includes("/") ? m : `anthropic/${m.replace(/-(\d+)-(\d+)$/, "-$1.$2")}`);
 const toAnthropicId = (m) => m.replace(/^anthropic\//, "").replace(/-(\d+)\.(\d+)$/, "-$1-$2");
@@ -99,7 +110,7 @@ async function getClient() {
 /* ---------- Usage and cost ---------- */
 
 export function costOf(usage, model = judgeModel()) {
-  if (viaClaudeCode()) return 0; // the subscription, not per-token
+  if (judgeBackend() !== "api") return 0; // a subscription, not per-token
   const [inp, out] = PRICES[toAnthropicId(model)] ?? PRICES["claude-sonnet-5-5"];
   return ((usage.input_tokens ?? 0) * inp + (usage.cache_creation_input_tokens ?? 0) * inp * 1.25 +
     (usage.cache_read_input_tokens ?? 0) * inp * 0.1 + (usage.output_tokens ?? 0) * out) / 1e6;
@@ -114,10 +125,13 @@ function addUsage(total, u) {
 
 /* ---------- One structured call ---------- */
 
+const KINDS = new Map([[JUDGE_SCHEMA, "judge"], [TAG_SCHEMA, "tags"], [STYLE_SCHEMA, "style"], [IMAGERY_SCHEMA, "imagery"]]);
+
 // Sends one request whose answer must be JSON matching `schema`, validates it
 // with `validate`, and retries once on an invalid answer. Throws SchemaError
 // after the second invalid answer; API errors propagate after the SDK's retries.
 async function ask({ system, content, schema, validate, effort, usage, model = judgeModel() }) {
+  if (viaAgent()) return askAgent({ kind: KINDS.get(schema), system, content, schema, validate });
   if (viaClaudeCode()) return askViaClaudeCode({ system, content, schema, validate, usage, model });
   // The server-side fallback beta is Anthropic-only; the gateway routes on its own.
   const fallback = !viaGateway() && FALLBACK_MODELS.has(model);

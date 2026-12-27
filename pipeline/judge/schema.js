@@ -100,7 +100,7 @@ export function validateTags(t, sectionIds) {
     if (SECTION_TYPES.includes(s?.type) && sectionIds.includes(s.id)) types.set(s.id, s.type);
   }
   const missing = sectionIds.filter((id) => !types.has(id));
-  if (missing.length) throw new SchemaError(`${missing.length} sections untagged`);
+  if (missing.length) throw new SchemaError(`${missing.length} sections untagged: ${missing.join(", ")}`);
   // Imagery outside IMAGERY does not fail the tags: the page is left for the
   // imagery backfill instead.
   let imagery = null;

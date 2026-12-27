@@ -8,16 +8,17 @@
 //        npm run judge -- --imagery-only [--limit N]
 // Any form takes --judge claude-code to call the local `claude` CLI (your
 // Claude Code login) instead of the API; same as SQRAP_JUDGE_BACKEND=claude-code.
+// --judge agent leaves the answers to you: see scripts/agent-judge.js.
 // --imagery-only labels the image treatment and hero of public sites' pages
 // that have none (the cron does the same a few pages per run).
 import "./env.js";
 import { listSites } from "../lib/db.js";
 import { claudeCodeVersion } from "../pipeline/judge/claude-code.js";
 import {
-  helperModel, imageryNew, judgeEnabled, judgeModel, stopsAiWork, viaClaudeCode, judgeSite, minQuality, minQualityCurated, styleNew, styleSite, tagSite,
+  helperModel, imageryNew, JUDGE_BACKENDS, judgeEnabled, judgeModel, stopsAiWork, viaClaudeCode, judgeSite, minQuality, minQualityCurated, styleNew, styleSite, tagSite,
 } from "../pipeline/judge/index.js";
 
-const USAGE = "usage: npm run judge -- <siteId|domain> [--dry-run] | --all-captured [--limit N] | --retag <siteId|domain> | --style-only [<siteId|domain> ...] [--limit N] [--dry-run] | --imagery-only [--limit N]; any form takes --judge api|claude-code";
+const USAGE = "usage: npm run judge -- <siteId|domain> [--dry-run] | --all-captured [--limit N] | --retag <siteId|domain> | --style-only [<siteId|domain> ...] [--limit N] [--dry-run] | --imagery-only [--limit N]; any form takes --judge api|claude-code|agent";
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith("--")));
@@ -31,8 +32,8 @@ const positional = args.filter((a, i) => !a.startsWith("--") && !["--limit", "--
 const dryRun = flags.has("--dry-run");
 
 if (flags.has("--judge")) {
-  if (!["api", "claude-code"].includes(judgeArg)) {
-    console.error(`--judge must be api or claude-code\n${USAGE}`);
+  if (!JUDGE_BACKENDS.includes(judgeArg)) {
+    console.error(`--judge must be ${JUDGE_BACKENDS.join(", ")}\n${USAGE}`);
     process.exit(2);
   }
   process.env.SQRAP_JUDGE_BACKEND = judgeArg;

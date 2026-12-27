@@ -8,16 +8,17 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   claimSite, dataDir, deletePage, getSite, isOptedOut, listPages, moveSite, queueCounts, recordEvent,
-  requeueDomains, requeueFailed, requeueOldCaptures, resetStaleClaims, setSiteStatus, statusCounts,
+  requeueDomains, requeueFailed, requeueOldCaptures, resetStaleClaims, setSiteStatus, statusCounts, touchClaim,
 } from "../lib/db.js";
 import { reindexSite } from "../lib/search.js";
 import { purgeSiteShots, removeShots, removeSiteShots, shotsDir } from "../lib/shots.js";
 import { captureHome, captureSubpages, closeBrowser } from "./capture.js";
 import { addCandidate, discover } from "./discover/index.js";
 import { normalizeCandidate } from "./discover/normalize.js";
-import { judgeEnabled, judgeSite, stopsAiWork, styleSite, tagSite } from "./judge/index.js";
+import { answererGone, judgeEnabled, judgeSite, stopsAiWork, styleSite, tagSite, viaAgent } from "./judge/index.js";
 
 const STALE_MS = 30 * 60 * 1000; // a transient status untouched this long belongs to a dead run
+const HEARTBEAT_MS = 5 * 60 * 1000; // keeps a site an agent is still answering for from looking dead
 const RECYCLE_EVERY = 50; // sites per browser, to keep Chromium's memory in check
 const MIN_FREE_BYTES = 2 * 1024 ** 3;
 const MAX_ATTEMPTS = 3;
@@ -25,7 +26,7 @@ const MAX_ATTEMPTS = 3;
 export const DEFAULTS = {
   discover: false, sources: ["galleries", "search"], discoverLimit: 200,
   limit: 25, concurrency: 3, maxJudge: 100, subpages: 8, discoverMs: null,
-  recaptureOlderThan: null, retryFailed: false, pruneRejected: false, dryRun: false, domains: null,
+  captureNew: true, recaptureOlderThan: null, retryFailed: false, pruneRejected: false, dryRun: false, domains: null,
 };
 
 // "90d", "6h", "30m", "45s" -> milliseconds; null when unparseable.
@@ -199,6 +200,7 @@ export async function runPipeline(options = {}, { signal } = {}) {
       if (site) return { kind: "judge", site };
       give(3);
     }
+    if (!opts.captureNew) return null;
     for (;;) {
       const site = await claimSite("capture", { exclude: seen, domains: focus });
       if (!site) return null;
@@ -261,14 +263,14 @@ export async function runPipeline(options = {}, { signal } = {}) {
     await finish(site, links, i);
   }
 
-  // Bad credentials, no credits, a model the account may not use, no `claude`
-  // or the Claude Code usage limit (stopsAiWork): every later call would fail
+  // Bad credentials, no credits, a model the account may not use, no `claude`,
+  // the Claude Code usage limit or an agent that is gone (stopsAiWork): every later call would fail
   // the same way, so capture only for the rest of the run instead of spending
   // its limit on AI attempts. Sites not judged yet stay queued.
   function refuseAi(err) {
     if (!judgeOn || !stopsAiWork(err)) return;
     judgeOn = false;
-    const why = err.code === "usage_limit" ? "usage_limit" : err.status ?? err.code ?? "refused";
+    const why = answererGone(err) ? err.code : err.status ?? err.code ?? "refused";
     totals.judgeRefused = why;
     log(`warning: the judge was refused (${why}: ${String(err.message).split("\n")[0]}); capturing only for the rest of this run`, { event: "judge_refused", status: err.status ?? null, code: err.code ?? null });
   }
@@ -308,8 +310,8 @@ export async function runPipeline(options = {}, { signal } = {}) {
         totals.tagged++;
         say(i, site.domain, `tagged (${tags.pages.length} pages)`, Date.now() - t, { event: "tagged", pages: tags.pages.length, cost: tags.cost });
       } catch (err) {
-        // A usage limit is not the site's fault: it must not spend one of the site's 3 tagging tries.
-        if (err.code !== "usage_limit") await recordEvent(site.id, "tag_error", { message: String(err.message).slice(0, 500), run: runId });
+        // Must not spend one of the site's 3 tagging tries when no one was there to answer.
+        if (!answererGone(err)) await recordEvent(site.id, "tag_error", { message: String(err.message).slice(0, 500), run: runId });
         say(i, site.domain, `tagging failed, will retry next run: ${err.message}`, Date.now() - t, { event: "tag_error" });
         refuseAi(err);
       }
@@ -381,6 +383,7 @@ export async function runPipeline(options = {}, { signal } = {}) {
       active++;
       sinceRecycle++;
       await recordEvent(job.site.id, "pipeline_claimed", { run: runId, pid: process.pid, kind: job.kind });
+      const heartbeat = viaAgent() ? setInterval(() => touchClaim(job.site.id).catch(() => {}), HEARTBEAT_MS) : null;
       try {
         await processJob(job, i);
       } catch (err) {
@@ -388,6 +391,7 @@ export async function runPipeline(options = {}, { signal } = {}) {
         await recordEvent(job.site.id, "pipeline_error", { run: runId, kind: job.kind, message: String(err.message).slice(0, 500) });
         say(i, job.site.domain, `error: ${err.message}`, null, { event: "error" });
       } finally {
+        clearInterval(heartbeat);
         active--;
       }
     }

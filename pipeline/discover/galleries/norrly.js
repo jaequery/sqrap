@@ -7,7 +7,7 @@
 // mapped to industry. Pages already stored as a site's sourceRef are not fetched
 // again. robots.txt allows everything but accounts, checkout and the API.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://norrly.io";

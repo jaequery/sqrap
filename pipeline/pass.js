@@ -1,6 +1,5 @@
-// One bounded, unattended production pass, shared by `npm run pipeline:local`
-// (scripts/pipeline-local.js) and `npm run pipeline:cloud`
-// (scripts/pipeline-cloud.js): purge retries, the pipeline run, the style and
+// One bounded, unattended production pass for a machine with the database and
+// Blob keys (`npm run pipeline:local`, scripts/pipeline-local.js): purge retries, the pipeline run, the style and
 // imagery backlog, both kinds of embeddings, then a summary.
 import { queueCounts } from "../lib/db.js";
 import { snapshotAgentUsage } from "../lib/agent-quota.js";
@@ -26,13 +25,8 @@ const STOPPED = {
 
 // Runs the pass and returns the exit code: 0 for a normal end (also a usage
 // limit or an agent that left, whose sites stay queued), 1 when the judge was
-// refused or the run crashed. `callsLeft()` bounds the AI calls: at 0 no
-// further site is claimed. `onInterrupt` runs at the first Ctrl-C, `onAiDone`
-// after the last AI call and `onSummary(text)` at the end.
-export async function runPass({
-  name, options, embed = true, embedMs = EMBED_MS, refusedHelp,
-  callsLeft = () => Infinity, onInterrupt = () => {}, onAiDone = () => {}, onSummary = () => {},
-}) {
+// refused or the run crashed.
+export async function runPass({ name, options, embed = true, refusedHelp }) {
   // The pipeline closes the browser itself, after in-flight sites finish.
   setOwnSignals(true);
   const controller = new AbortController();
@@ -41,7 +35,6 @@ export async function runPass({
     if (++signals === 1) {
       console.log(`\n${name}: finishing in-flight sites, then stopping (again to quit now)`);
       controller.abort();
-      onInterrupt();
       return;
     }
     console.log(`\n${name}: quitting now; claimed sites are released by the next run after 30 minutes`);
@@ -68,21 +61,17 @@ export async function runPass({
     // Agent API usage (Redis) into agent_usage_weekly, as the cron did.
     await step("agent usage snapshot", () => snapshotAgentUsage());
 
-    // Spent calls stop the claims, not the rest of the pass.
-    const spent = new AbortController();
-    const watch = setInterval(() => { if (callsLeft() <= 0) spent.abort(); }, 200);
-    const totals = await runPipeline(options, { signal: AbortSignal.any([controller.signal, spent.signal]) }).finally(() => clearInterval(watch));
+    const totals = await runPipeline(options, { signal: controller.signal });
     const refused = totals.judgeRefused;
     const aiOn = !refused && !controller.signal.aborted;
 
     // The style and imagery backlog (sites approved before those existed, or
     // whose call failed in their own run), a few per run.
-    const styles = aiOn ? await step("styles", () => styleNew({ limit: Math.min(STYLE_LIMIT, callsLeft()), signal: controller.signal, log: console.log })) : { skipped: true };
-    const imagery = aiOn ? await step("imagery", () => imageryNew({ limit: Math.min(IMAGERY_LIMIT, callsLeft()), signal: controller.signal, log: console.log })) : { skipped: true };
-    onAiDone();
+    const styles = aiOn ? await step("styles", () => styleNew({ limit: STYLE_LIMIT, signal: controller.signal, log: console.log })) : { skipped: true };
+    const imagery = aiOn ? await step("imagery", () => imageryNew({ limit: IMAGERY_LIMIT, signal: controller.signal, log: console.log })) : { skipped: true };
     // SigLIP image vectors for find_similar and More like this, on this machine's CPU.
     const embeddings = embed && !controller.signal.aborted
-      ? await step("embeddings", () => embedNew({ limit: EMBED_LIMIT, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(embedMs)]), log: console.error }))
+      ? await step("embeddings", () => embedNew({ limit: EMBED_LIMIT, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(EMBED_MS)]), log: console.error }))
       : { skipped: true };
     // Site text vectors for find_designs: new sites, and sites whose text changed
     // (a new page, styles) or whose vector is of an older model.
@@ -92,7 +81,7 @@ export async function runPass({
 
     const q = await step("queue counts", () => queueCounts());
     const n = (v) => (v == null ? "?" : Number(v));
-    const summary = [
+    console.log([
       "",
       `${name} summary`,
       `  captured   ${totals.captured}`,
@@ -100,10 +89,8 @@ export async function runPass({
       `  tagged     ${totals.tagged}, styled ${totals.styled + (styles.styled ?? 0)}, imagery ${imagery.labeled ?? 0}`,
       `  embedded   ${embeddings.embedded ?? 0} images${embeddings.error ? ` (error: ${embeddings.error})` : ""}, ${siteText.embedded ?? 0} site texts${siteText.error ? ` (error: ${siteText.error})` : ""}`,
       `  in queue   ${n(q.capture)} to capture, ${n(q.judge)} to judge, ${n(q.finish)} approved to finish`,
-      `  stopped    ${STOPPED[refused] ?? (refused ? `judge refused (${refused})` : spent.signal.aborted && !controller.signal.aborted ? "AI call limit reached" : totals.stopped)}`,
-    ].join("\n");
-    console.log(summary);
-    onSummary(summary.trim());
+      `  stopped    ${STOPPED[refused] ?? (refused ? `judge refused (${refused})` : totals.stopped)}`,
+    ].join("\n"));
     // A usage limit or an absent agent is a normal end; a refused login needs the owner.
     if (refused && !STOPPED[refused]) {
       console.error(`${name}: the judge was refused; ${refusedHelp}`);

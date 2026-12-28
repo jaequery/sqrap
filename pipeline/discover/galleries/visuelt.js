@@ -14,7 +14,7 @@
 // the winners page, newest first, the latest ten read. robots.txt disallows
 // only /craft/.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://www.grafill.no";

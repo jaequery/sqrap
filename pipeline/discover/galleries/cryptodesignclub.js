@@ -5,7 +5,7 @@
 // sourceRef are not fetched again. The page's category tag (wallet, defi,
 // infrastructure...) is mapped to an industry, else Crypto.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { industryFromTags } from "../industry.js";
 

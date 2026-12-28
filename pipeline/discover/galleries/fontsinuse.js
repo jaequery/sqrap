@@ -19,7 +19,7 @@
 // seconds, which the shared fetcher does not read, so this adapter spaces its own
 // requests 10 seconds apart (and it disallows only /search, which is not read).
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { BLOCKLIST, candidateDomain } from "../normalize.js";
 

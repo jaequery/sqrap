@@ -13,7 +13,7 @@
 // pages, which are not sites and are not read. robots.txt allows everything. Its
 // selection is not stated beyond "curated", so it keeps the normal quality bar.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

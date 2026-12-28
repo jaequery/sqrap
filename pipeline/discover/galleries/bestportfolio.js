@@ -19,7 +19,7 @@
 // Nothing is turned away for its design ("Nothing has been rejected"), so it keeps
 // the normal quality bar. robots.txt allows everything but /admin and /api.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { countryCode } from "../country.js";
 import { fetchHtml } from "../http.js";
 import { candidateDomain } from "../normalize.js";

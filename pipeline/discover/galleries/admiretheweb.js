@@ -6,7 +6,7 @@
 // picks, then resumes at the page an earlier run reached (gallery_cursors). Detail pages
 // already stored as a site's sourceRef are not fetched again. robots.txt allows both.
 import * as cheerio from "cheerio";
-import { galleryCursor, knownSourceRefs, setGalleryCursor } from "../../../lib/db.js";
+import { galleryCursor, knownSourceRefs, setGalleryCursor } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://admiretheweb.com";

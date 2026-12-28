@@ -11,7 +11,7 @@
 // own industry category maps to an industry, falling back to its online-shop
 // type. robots.txt only bars /wp-admin/.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://soreiine.jp";

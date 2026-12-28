@@ -16,7 +16,7 @@
 // The /screens archive and /collections only regroup the same sites and are not
 // read. robots.txt disallows only /admin, /api/ and /extract.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { industryFromTags } from "../industry.js";
 import { candidateDomain } from "../normalize.js";

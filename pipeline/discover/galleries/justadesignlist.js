@@ -6,7 +6,7 @@
 // mapped to an ISO code. Pages already stored as a site's sourceRef are not
 // fetched again. Every studio is Agency & Portfolio.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { countryCode } from "../country.js";
 import { fetchHtml } from "../http.js";
 

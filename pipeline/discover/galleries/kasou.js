@@ -11,7 +11,7 @@
 // bars query strings and the contact form. The gallery files industries as
 // listing pages, not on the site's own page, so no industry is mapped.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://kasoudesign.com";

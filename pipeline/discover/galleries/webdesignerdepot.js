@@ -17,7 +17,7 @@
 // per site is fetched. A run reads the posts in order and skips sites already
 // stored by domain. robots.txt bars only admin, search and analytics paths.
 import * as cheerio from "cheerio";
-import { knownDomains } from "../../../lib/db.js";
+import { knownDomains } from "../../store.js";
 import { fetchHtml, fetchJson } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

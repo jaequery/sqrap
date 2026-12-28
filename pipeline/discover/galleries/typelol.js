@@ -9,7 +9,7 @@
 // foundry is Agency & Portfolio, as on Palate. robots.txt allows everything for
 // crawlers other than SEO tools.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { countryCode } from "../country.js";
 import { fetchHtml } from "../http.js";
 

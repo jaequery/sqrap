@@ -1,6 +1,7 @@
 import { jsonBody } from "../../../../lib/admin";
 import { addSeeds, siteStatuses } from "../../../../lib/admin-data";
 import { httpError, operatorRoute } from "../../../../lib/operator";
+import { addSites } from "../../../../lib/operator-discovery";
 
 export const dynamic = "force-dynamic";
 
@@ -9,9 +10,14 @@ export const dynamic = "force-dynamic";
 // Adds sites to the pipeline as `discovered`, the same way `npm run seed` does:
 // opt-outs are refused here and robots.txt is checked at capture. The cron
 // route then captures and judges them.
-// Body: { urls: ["https://a.com", ...] } or { urls: "one URL per line" }, at most 100.
+// Body: { urls: ["https://a.com", ...] } or { urls: "one URL per line" }, at most
+// 100. Or, for sites found in a gallery, { sites: [{ url, source, sourceRef,
+// name, industryHint, countryHint }] }, which keep their source.
 // Returns { results: [{ url, result: "inserted" | "known" | <refusal reason> }] }.
-export const POST = operatorRoute(async (request) => addSeeds((await jsonBody(request)).urls, "operator"));
+export const POST = operatorRoute(async (request) => {
+  const { urls, sites } = (await jsonBody(request)) ?? {};
+  return sites ? addSites(sites) : addSeeds(urls, "operator");
+});
 
 // Where each site is in the pipeline: ?domains=a.com,b.com (at most 100).
 // Returns [{ domain, site: { status, quality, reasons, scores, captureProblem, lastError, ... } | null,

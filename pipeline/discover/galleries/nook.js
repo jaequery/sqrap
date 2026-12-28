@@ -9,7 +9,7 @@
 // (채용, 採用) are skipped, as they are mostly careers subpages of corporate
 // sites. robots.txt allows everything but accounts, bookmarks and /api.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://nookref.com";

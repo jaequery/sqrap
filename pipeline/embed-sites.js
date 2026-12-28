@@ -64,7 +64,7 @@ export function pendingSites(n, skip = []) {
 // earlier text, so find_designs still has it; the row stays pending while it
 // has an error and fewer than MAX_ATTEMPTS. Only while the site is public: a
 // site that left view meanwhile has had its row purged.
-function save(r, { vector = null, error = null }) {
+export function saveSiteVector(r, { vector = null, error = null }) {
   const params = { id: r.id, model: TEXT_EMBED_MODEL, hash: r.hash, vec: vector && vectorText(vector), error, now: new Date().toISOString() };
   return run(`
     INSERT INTO site_embeddings (site_id, model, text_hash, embedding, attempts, last_error, created_at)
@@ -100,7 +100,7 @@ export async function embedSites(rows, { dryRun = false, signal, log = () => {} 
     const res = await embedTexts(batch.map((r) => r.text), { signal, inputType: "search_document" });
     out.cost += res.cost;
     if (dryRun) out.embedded += batch.length;
-    else await tx(async () => { for (const [j, r] of batch.entries()) out.embedded += await save(r, { vector: res.vectors[j] }); });
+    else await tx(async () => { for (const [j, r] of batch.entries()) out.embedded += await saveSiteVector(r, { vector: res.vectors[j] }); });
   };
   for (let i = 0; i < rows.length; i += SITE_BATCH) {
     if (signal?.aborted) break;
@@ -118,7 +118,7 @@ export async function embedSites(rows, { dryRun = false, signal, log = () => {} 
         } catch (e) {
           if (outOfTime(e, signal)) { skip(r, "timed out"); break; }
           skip(r, e.message, refused(e));
-          if (refused(e) && !dryRun) await save(r, { error: String(e.message).slice(0, 500) }).catch((x) => log(`  could not record the failure: ${x.message}`));
+          if (refused(e) && !dryRun) await saveSiteVector(r, { error: String(e.message).slice(0, 500) }).catch((x) => log(`  could not record the failure: ${x.message}`));
         }
       }
     }

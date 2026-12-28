@@ -13,7 +13,7 @@
 // also names the commissioner (an in-house entry); an entry that links only its
 // agency is skipped. robots.txt allows everything.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml, fetchJson } from "../http.js";
 
 const BASE = "https://good-design.org";

@@ -15,7 +15,7 @@
 // rules); its ?format=json views are disallowed and not used. It keeps the normal
 // quality bar.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://ilovecreatives.com";

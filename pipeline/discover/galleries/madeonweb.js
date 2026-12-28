@@ -8,7 +8,7 @@
 // industry, then the site types. Pages already stored as a site's sourceRef are
 // not fetched again. robots.txt allows everything but /api/ to other crawlers.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://madeonweb.com";

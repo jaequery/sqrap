@@ -14,7 +14,7 @@
 // fetched per new site (known source refs are skipped). Young Blood (student)
 // categories are skipped. The latest ten years are read newest first.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://www.appliedartsmag.com";

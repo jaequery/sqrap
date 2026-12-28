@@ -12,7 +12,7 @@
 // industry, its Nederland and België tags to a country. robots.txt only bars
 // /admin/, color and image filters and the /go/ redirects, none of which are read.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://mooistewebsites.nl";

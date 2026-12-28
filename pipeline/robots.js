@@ -1,7 +1,8 @@
 // Guardrails checked before any page load: opt-outs first, then robots.txt.
 import robotsParser from "robots-parser";
-import { isOptedOut, normalizeDomain } from "../lib/db.js";
+import { normalizeDomain } from "../lib/domain.js";
 import { BOT_NAME } from "./browser.js";
+import { isOptedOut } from "./store.js";
 
 export class RobotsDisallowed extends Error {
   constructor(url) {
@@ -59,8 +60,9 @@ export async function robotsAllows(url) {
 }
 
 // Throws OptedOut or RobotsDisallowed; resolves when the URL may be captured.
-export async function assertAllowed(url) {
+// `site` is the site being captured, which the operator API's store needs.
+export async function assertAllowed(url, site) {
   const domain = normalizeDomain(new URL(url).hostname);
-  if (await isOptedOut(domain)) throw new OptedOut(domain);
+  if (await isOptedOut(domain, { site, url })) throw new OptedOut(domain);
   if (!(await robotsAllows(url))) throw new RobotsDisallowed(url);
 }

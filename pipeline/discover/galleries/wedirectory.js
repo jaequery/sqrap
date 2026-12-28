@@ -20,7 +20,7 @@
 // skipped. A year's award page that is not up yet answers 404 and is skipped. Picks
 // deep inside a larger site are passed over, language roots kept. Categories map to
 // industry where one fits. robots.txt disallows only /api/, accounts and the editor.
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 import { countryCode } from "../country.js";

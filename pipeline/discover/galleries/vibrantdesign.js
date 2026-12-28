@@ -17,7 +17,7 @@
 // quality bar.
 import * as cheerio from "cheerio";
 import { getDomain } from "tldts";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

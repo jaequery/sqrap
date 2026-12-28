@@ -7,7 +7,7 @@
 // first listed industry that maps wins, else SaaS, since every entry is a
 // software or startup site. robots.txt allows everything.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://uisections.com";

@@ -6,7 +6,6 @@
 // Used by capture (from the screenshot PNG) and scripts/backfill-agent.js (from
 // the stored WebP images of older captures).
 import sharp from "sharp";
-import { putShot } from "../lib/shots.js";
 import { AGENT_IMAGE } from "../lib/taxonomy.js";
 
 // When the last tile would be shorter than this, the last two share the rest
@@ -25,8 +24,8 @@ export function agentRaw(input, platform) {
 }
 
 // Writes the rows [top, top + height) of `raw` (from agentRaw) as tiles under
-// `base`. Returns [{ path, width, height }], top first.
-export async function writeAgentTiles({ data, info }, base, { top = 0, height = info.height } = {}) {
+// `base` with `put(path, data)`. Returns [{ path, width, height }], top first.
+export async function writeAgentTiles({ data, info }, base, put, { top = 0, height = info.height } = {}) {
   top = Math.max(0, Math.min(Math.round(top), info.height - 1));
   const end = Math.min(info.height, top + Math.round(height));
   const tiles = [];
@@ -38,7 +37,7 @@ export async function writeAgentTiles({ data, info }, base, { top = 0, height = 
       .extract({ left: 0, top: y, width: info.width, height: h })
       .webp({ quality: 82, effort: 5 })
       .toBuffer();
-    await putShot(path, buf);
+    await put(path, buf);
     tiles.push({ path, width: info.width, height: h });
     y += h;
   }

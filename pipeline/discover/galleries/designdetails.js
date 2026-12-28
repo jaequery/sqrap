@@ -10,7 +10,7 @@
 // is not used, since it is also given to company sites. robots.txt allows
 // everything but /studio, /method, /account and /api.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://designdetails.io";

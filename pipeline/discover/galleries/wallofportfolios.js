@@ -4,7 +4,7 @@
 // (mainEntity.url). Every site is tagged Agency & Portfolio. Pages already
 // stored as a site's sourceRef are not fetched again.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://www.wallofportfolios.in";

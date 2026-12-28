@@ -13,7 +13,7 @@
 // Its tags are styles (typography, motion, branding), so no industry is hinted.
 // robots.txt allows everything but the account pages. It keeps the normal quality bar.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://dokle.design";

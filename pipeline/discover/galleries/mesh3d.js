@@ -7,7 +7,7 @@
 // (studio-portfolio, saas-tech...), is mapped to an industry. Its experiments
 // (WebGL demos, not sites) and makers pages are ignored.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { industryFromTags } from "../industry.js";
 

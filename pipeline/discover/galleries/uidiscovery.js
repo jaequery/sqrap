@@ -7,7 +7,7 @@
 // site's category, which is mapped to an industry (Lifestyle carries none).
 // robots.txt allows the site pages to every crawler.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://uidiscovery.com";

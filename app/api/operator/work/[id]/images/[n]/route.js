@@ -1,5 +1,6 @@
 import { operatorRoute } from "../../../../../../../lib/operator";
-import { runOf, workImage } from "../../../../../../../lib/operator-work";
+import { runOf } from "../../../../../../../lib/operator-leases";
+import { workImage } from "../../../../../../../lib/operator-work";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

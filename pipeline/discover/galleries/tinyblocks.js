@@ -6,7 +6,7 @@
 // site's sourceRef are not fetched again. Fashion and jewelry tags are
 // Fashion, food and drinks Food & Drink, every other store E-commerce.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://www.tinyblocks.cc";

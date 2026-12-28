@@ -4,7 +4,7 @@
 // with a "Visit Site" button; posts already stored as a site's sourceRef are not
 // fetched again. The post's other categories are mapped to an industry.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml, fetchJson } from "../http.js";
 import { industryFromTags } from "../industry.js";
 

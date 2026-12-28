@@ -57,7 +57,7 @@ export function pendingRows(kind, n, skip = []) {
 
 // Stores a vector, or with `error` one more failed attempt. Only while the
 // site is public: a site that left view meanwhile has had its rows purged.
-function save(kind, r, { vector = null, error = null }) {
+export function saveVector(kind, r, { vector = null, error = null }) {
   const params = { id: r.id, siteId: r.site_id, model: EMBED_MODEL, vec: vector && vectorText(vector), error, now: new Date().toISOString() };
   return run(`
     INSERT INTO embeddings (id, site_id, ${KINDS[kind].owner}, model, embedding, attempts, last_error, created_at)
@@ -86,13 +86,13 @@ export async function embedRows(kind, rows, { dryRun = false, signal, log = () =
   };
   const fail = async (r, message) => {
     skip(r, message);
-    if (!dryRun) await save(kind, r, { error: String(message).slice(0, 500) }).catch((err) => log(`  could not record the failure: ${err.message}`));
+    if (!dryRun) await saveVector(kind, r, { error: String(message).slice(0, 500) }).catch((err) => log(`  could not record the failure: ${err.message}`));
   };
   const embed = async (ready) => {
     const res = await embedImages(ready.map((x) => x.image), { signal });
     out.cost += res.cost;
     if (dryRun) out.embedded += ready.length;
-    else await tx(async () => { for (const [j, { r }] of ready.entries()) out.embedded += await save(kind, r, { vector: res.vectors[j] }); });
+    else await tx(async () => { for (const [j, { r }] of ready.entries()) out.embedded += await saveVector(kind, r, { vector: res.vectors[j] }); });
   };
   for (let i = 0; i < rows.length; i += EMBED_BATCH) {
     if (signal?.aborted) break;

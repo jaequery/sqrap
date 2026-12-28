@@ -12,7 +12,7 @@
 // everything but asks for a Crawl-delay of 10 seconds, which the shared fetcher
 // does not read, so this adapter spaces its own requests 10 seconds apart.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

@@ -6,7 +6,7 @@
 // site (slugs ending in a year or -variant-<n>) are skipped, and pages already
 // stored as a site's sourceRef are not fetched again. The first category tag that maps to an industry wins, else SaaS.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://www.glance.fyi";

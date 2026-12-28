@@ -14,7 +14,7 @@
 // and language roots (/en, /ja/) are kept. The category (EC, portfolio,
 // media), else the industry note, hints an industry. robots.txt allows these
 // pages; /api/ is disallowed and not used. It keeps the normal quality bar.
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

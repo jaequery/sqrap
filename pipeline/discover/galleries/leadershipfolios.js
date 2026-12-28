@@ -13,7 +13,7 @@
 // picks are chosen for how they tell a leadership story rather than for their visual
 // design, so it keeps the normal quality bar.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

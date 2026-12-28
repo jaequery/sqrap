@@ -38,7 +38,7 @@ if (id !== undefined && !/^[0-9a-f-]+$/.test(id)) fail(`bad request id\n${USAGE}
 const readRequest = (requestId) => readJson(inMailbox("requests", requestId, "request.json"));
 const touch = () => (existsSync(inMailbox()) ? writeFile(inMailbox("activity"), String(Date.now())) : null);
 
-// { state: "running" | "finishing" | "done" | "dead" | "none", summary }
+// { state: "running" | "done" | "dead" | "none", summary }
 async function runState() {
   const run = await readJson(inMailbox("run.json"));
   if (!run) return { state: "none" };
@@ -64,10 +64,8 @@ async function next() {
       if (request) return print(request);
     }
     if (Date.now() >= deadline) {
-      if (run.state === "none") return fail("No run has opened the mailbox. Start `npm run pipeline:cloud` in the background first, and check its log.");
-      return console.log(run.state === "finishing"
-        ? `NO REQUEST\nNo more requests will come; the run is finishing (embeddings). Wait for the summary: ${ME} next`
-        : `NO REQUEST YET\nThe run is busy (capturing pages). Ask again: ${ME} next`);
+      if (run.state === "none") return fail("No run has opened the mailbox. Start `npm run pipeline -- --judge agent` in the background first, and check its log.");
+      return console.log(`NO REQUEST YET\nThe run is busy (capturing pages). Ask again: ${ME} next`);
     }
     await sleep(300);
   }
@@ -112,7 +110,7 @@ else if (command === "show") {
   await touch();
   await print(request, { full: true });
 } else if (command === "stop") {
-  if (!["running", "finishing"].includes((await runState()).state)) fail("no run is using the mailbox");
+  if ((await runState()).state !== "running") fail("no run is using the mailbox");
   await writeFile(inMailbox("stop"), "");
   console.log(`Stopping: unanswered sites go back to the queue. Wait for the summary: ${ME} next`);
 } else fail(USAGE, 2);

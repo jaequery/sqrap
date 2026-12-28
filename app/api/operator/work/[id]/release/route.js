@@ -1,5 +1,6 @@
 import { operatorRoute } from "../../../../../../lib/operator";
-import { releaseWork, runOf } from "../../../../../../lib/operator-work";
+import { runOf } from "../../../../../../lib/operator-leases";
+import { releaseWork } from "../../../../../../lib/operator-work";
 
 export const dynamic = "force-dynamic";
 

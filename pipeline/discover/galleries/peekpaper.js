@@ -8,7 +8,7 @@
 // /content/editions/YYYY/MM/DD.json, whose posts carry the site's url and
 // title. robots.txt allows everything but /__skin/.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml, fetchJson } from "../http.js";
 
 const BASE = "https://peekpaper.com";

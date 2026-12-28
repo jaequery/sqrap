@@ -18,7 +18,7 @@
 // page Sqrap captures is not what was picked; language roots (/en/) are kept.
 // That leaves about 580 sites.
 // tilda.cc's robots.txt allows /madeontilda/; mot.tildacdn.com has none.
-import { knownDomains } from "../../../lib/db.js";
+import { knownDomains } from "../../store.js";
 import { allowedByRobots, fetchJson } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

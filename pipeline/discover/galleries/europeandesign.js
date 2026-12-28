@@ -13,7 +13,7 @@
 // hosts, are skipped.
 // robots.txt allows everything.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { countryCode } from "../country.js";
 import { fetchHtml, fetchHtmlSession, postHtml } from "../http.js";
 

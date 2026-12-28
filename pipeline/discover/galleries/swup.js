@@ -7,7 +7,7 @@
 // date; newest first. Each file's GitHub page is the sourceRef, and files
 // already stored as one are not fetched again. The template (_showcase.md) and
 // README.md are skipped.
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml, fetchJson } from "../http.js";
 
 const REPO = "swup/docs";

@@ -12,7 +12,7 @@
 // about 2,450 reviewed submissions) is not read: its entries are mostly small
 // local businesses and offices.
 import * as cheerio from "cheerio";
-import { knownDomains } from "../../../lib/db.js";
+import { knownDomains } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

@@ -13,7 +13,7 @@
 import sharp from "sharp";
 import { closeBrowser, VIEWPORTS } from "../pipeline/browser.js";
 import { shoot, writeScreen } from "../pipeline/capture.js";
-import { shotsDir } from "../lib/shots.js";
+import { putShot, shotsDir } from "../lib/shots.js";
 
 // Never upload repro images to the real Blob store.
 if (process.env.BLOB_READ_WRITE_TOKEN) {
@@ -62,7 +62,7 @@ for (const url of urls) {
     const t = Date.now();
     const shot = await shoot(site, url, platform);
     const meta = await sharp(shot.png, { limitInputPixels: false }).metadata();
-    const written = await writeScreen(site, slug, platform, shot);
+    const written = await writeScreen({ dir: `${site.id}/`, put: putShot }, slug, platform, shot);
     // The wrap shift against two control shifts on the same image.
     const shifts = [LIMIT, Math.round(LIMIT / 2), Math.round(LIMIT * 0.75)];
     const match = [];

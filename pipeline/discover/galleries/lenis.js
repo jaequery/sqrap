@@ -6,7 +6,7 @@
 // whose links carry an `atp` referral parameter, and a framer.link starter kit)
 // are skipped. Pages already stored as a site's sourceRef are not fetched again.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://lenis.dev";

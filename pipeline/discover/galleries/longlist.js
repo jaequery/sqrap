@@ -9,7 +9,7 @@
 // already stored are skipped, so each run reaches further down the list.
 // Studios, designers and foundries are Agency & Portfolio, except studios whose
 // first discipline is architecture.
-import { knownDomains, knownSourceRefs } from "../../../lib/db.js";
+import { knownDomains, knownSourceRefs } from "../../store.js";
 import { allowedByRobots, fetchJson } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

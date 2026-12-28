@@ -5,7 +5,7 @@
 // already stored as a site's sourceRef are not fetched again. Pages carry no
 // industry.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://landingpagegallery.com";

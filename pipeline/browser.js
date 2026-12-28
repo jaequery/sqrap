@@ -60,7 +60,13 @@ async function serverlessChromium() {
 
 export function getBrowser() {
   const signals = ownSignals ? { handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false } : {};
-  launching ??= serverlessChromium().then((opts) => chromium.launch({ headless: !headed, channel, ...signals, ...opts })).catch((err) => {
+  launching ??= serverlessChromium().then((opts) => chromium.launch({ headless: !headed, channel, ...signals, ...opts })).then((browser) => {
+    // A browser that died is launched again for the next page, not kept: every
+    // later capture would fail with "browser has been closed".
+    const mine = launching;
+    browser.on("disconnected", () => { if (launching === mine) launching = null; });
+    return browser;
+  }).catch((err) => {
     launching = null;
     throw err;
   });

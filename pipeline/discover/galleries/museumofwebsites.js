@@ -17,7 +17,7 @@
 // Sqrap captures is not what was picked; language roots (/en/) are kept. The
 // first category with an equivalent maps to an industry. It has no robots.txt
 // (everything allowed). It keeps the normal quality bar.
-import { knownDomains, knownSourceRefs } from "../../../lib/db.js";
+import { knownDomains, knownSourceRefs } from "../../store.js";
 import { allowedByRobots, fetchJson } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

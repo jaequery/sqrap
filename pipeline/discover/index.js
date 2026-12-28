@@ -1,13 +1,18 @@
 // Discovery: pulls candidate sites from galleries, web search and manual seeds,
 // normalizes and dedupes them by domain, and inserts new `sites` rows with
-// status 'discovered'. One failing adapter never stops the others.
-import { galleryCursor, getSiteByDomain, knownDomains, recordEvent, setGalleryCursor, upsertSite } from "../../lib/db.js";
+// status 'discovered' (addCandidate in ../store.js). One failing adapter never stops the others.
+import { addCandidate, galleryCursor, knownDomains, setGalleryCursor } from "../store.js";
 import { GALLERIES } from "./galleries/index.js";
-import { candidateDomain, normalizeCandidate } from "./normalize.js";
+import { candidateDomain } from "./normalize.js";
 import * as search from "./search.js";
 import * as seeds from "./seeds.js";
 
+export { addCandidate };
+
 export const SOURCES = ["galleries", "search", "seeds"];
+
+// The sources a discovered site can be recorded under, besides "manual".
+export const sourceNames = () => [...GALLERIES.map((g) => g.name), search.name];
 
 function adaptersFor(sources, only) {
   const list = [];
@@ -62,25 +67,6 @@ async function* interleave(adapters, opts, state) {
 // asked every one of some 200 adapters once; with a fixed start the ones at the
 // end of GALLERIES would never be read there.
 const rotationKey = (sources) => `discover:rotation:${[...sources].sort().join(",")}`;
-
-// Stores one candidate. Returns "inserted", "known" or the refusal reason.
-export async function addCandidate(candidate, source) {
-  const norm = await normalizeCandidate(candidate.url, { allowHosted: source !== "search" });
-  if (norm.refused) return norm.refused;
-  if (await getSiteByDomain(norm.domain)) return "known";
-  const site = await upsertSite({
-    domain: norm.domain,
-    url: norm.url,
-    name: candidate.name || null,
-    industry: candidate.industryHint || null,
-    country: candidate.countryHint || null,
-    status: "discovered",
-    source,
-    sourceRef: candidate.sourceRef || null,
-  });
-  await recordEvent(site.id, "discovered", { source, sourceRef: candidate.sourceRef || null, from: candidate.url });
-  return "inserted";
-}
 
 // sources: subset of SOURCES; only: a single adapter name; limit: max new sites
 // inserted. Known sites do not count toward it, so galleries are read past the

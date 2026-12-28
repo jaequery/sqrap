@@ -7,7 +7,7 @@
 // That page is the sourceRef; a site any of whose section pages is already
 // stored is skipped. robots.txt allows everything.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://sections.wtf";

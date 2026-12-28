@@ -12,7 +12,7 @@
 // curator's own studio (bureaucapcap.com, entry 35) is passed over, as are picks
 // deep inside a larger site (vwlab.io/products/web-animations); language roots
 // (cohere.com/fr, tux.co/en) are kept. Tags map to industry.
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

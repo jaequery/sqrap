@@ -1,6 +1,7 @@
 import { jsonBody } from "../../../../lib/admin";
 import { operatorRoute } from "../../../../lib/operator";
-import { claimWork, runOf } from "../../../../lib/operator-work";
+import { runOf } from "../../../../lib/operator-leases";
+import { claimWork } from "../../../../lib/operator-work";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

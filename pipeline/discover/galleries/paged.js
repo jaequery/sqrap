@@ -6,7 +6,7 @@
 // `load` turns a page URL into what `parse` reads: a cheerio document by
 // default; a JSON gallery API passes its own (see ./81web.js).
 import * as cheerio from "cheerio";
-import { galleryCursor, knownDomains, knownSourceRefs, setGalleryCursor } from "../../../lib/db.js";
+import { galleryCursor, knownDomains, knownSourceRefs, setGalleryCursor } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

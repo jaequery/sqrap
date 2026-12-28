@@ -52,7 +52,7 @@ export function pickSubpages(links, homeUrl, max = 8) {
     // often bare apps, and pages are keyed by path alone.
     if (u.hostname.replace(/^www\./, "") !== home.hostname.replace(/^www\./, "")) continue;
     let path = u.pathname.replace(/\/+$/, "") || "/";
-    if (path === "/" || path.split("/").length > 4) continue;
+    if (path === "/" || path.split("/").length > 4 || path.length > 300) continue;
 
     if (path === "/item" || path === "/user") {
       const id = u.searchParams.get("id") || "";

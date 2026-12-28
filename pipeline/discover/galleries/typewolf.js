@@ -8,7 +8,7 @@
 // listing pages. Detail pages already stored as a site's sourceRef are not
 // fetched again. robots.txt allows the listing and detail pages.
 import * as cheerio from "cheerio";
-import { galleryCursor, knownSourceRefs, setGalleryCursor } from "../../../lib/db.js";
+import { galleryCursor, knownSourceRefs, setGalleryCursor } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://www.typewolf.com";

@@ -15,7 +15,7 @@
 // /directory of about 1,300 UK agencies is a listing, not a curated gallery, and
 // is not read.
 import * as cheerio from "cheerio";
-import { knownDomains, knownSourceRefs } from "../../../lib/db.js";
+import { knownDomains, knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

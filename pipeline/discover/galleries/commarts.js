@@ -11,7 +11,7 @@
 // page once normalized. Years come from the gallery's year filter, newest
 // first, the latest ten read. commarts.com has no robots.txt (404).
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { allowedByRobots, fetchHtml, fetchJson } from "../http.js";
 
 const BASE = "https://www.commarts.com";

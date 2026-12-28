@@ -23,7 +23,7 @@
 // everything but login, member and admin paths (it turns away AI-training
 // crawlers such as GPTBot, not SqrapBot).
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://www.i-award.or.kr";

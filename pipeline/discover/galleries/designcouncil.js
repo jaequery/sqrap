@@ -12,7 +12,7 @@
 // Years come from the filter's answer, newest first, the latest six read.
 // robots.txt allows the gallery and its filter route on both awards' sites.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { allowedByRobots, fetchHtml, fetchJson } from "../http.js";
 
 const MAX_YEARS = 6;

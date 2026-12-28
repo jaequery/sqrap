@@ -14,10 +14,10 @@
 // (lib/operator-work.js) runs the same halves in two separate requests.
 import Anthropic from "@anthropic-ai/sdk";
 import { gatewayToken, rejectGatewayKey } from "../../lib/gateway-auth.js";
-import { addPendingPurge, afterCommit, all, get, getSite, getSiteByDomain, inTx, recordEvent, run, tx, upsertSite } from "../../lib/db.js";
+import { all, get, getSite, getSiteByDomain, recordEvent, run, tx, upsertSite } from "../../lib/db.js";
 import { publicSites } from "../../lib/queries.js";
 import { reindexSite } from "../../lib/search.js";
-import { purgeSiteShots } from "../../lib/shots.js";
+import { purgeSiteWhenCommitted } from "../../lib/shots.js";
 import { isCuratedSource } from "../discover/curated-sources.js";
 import { AGENT_MODEL, askAgent } from "./agent.js";
 import { askClaudeCode, CLAUDE_CODE_MODEL, ClaudeCodeMissing } from "./claude-code.js";
@@ -39,7 +39,7 @@ const GATEWAY_URL = "https://ai-gateway.vercel.sh";
 // calls through the local `claude` CLI instead (./claude-code.js): the
 // owner's subscription, recorded as model "claude-code" at cost 0.
 //
-// SQRAP_JUDGE_BACKEND=agent (always on in `npm run pipeline:cloud`) hands them
+// SQRAP_JUDGE_BACKEND=agent (`--judge agent` on the same commands) hands them
 // to the agent that started the run, through a file mailbox (./agent.js):
 // recorded as model "fredrin-agent" at cost 0.
 export const JUDGE_BACKENDS = ["api", "claude-code", "agent"];
@@ -225,14 +225,6 @@ function foldBlocks(screens) {
 // Who answered, for events and quality notes: { model, usage, cost }.
 const answeredBy = (model, usage) => ({ model: modelLabel(model), usage, cost: costOf(usage, model) });
 
-// Drops a site that left public view from the CDN. Inside a transaction it
-// waits for the commit, with a pending purge stored in case the process dies
-// in between.
-async function purgeSite(siteId) {
-  if (inTx()) await addPendingPurge(siteId, "waiting for the commit");
-  await afterCommit(() => purgeSiteShots(siteId));
-}
-
 /* ---------- Judging ---------- */
 
 // The judge's request for a site, or null when it has no home capture.
@@ -247,14 +239,14 @@ export async function judgeRequest(site) {
 // A site with no home capture to judge fails.
 export async function failNoCapture(site) {
   await upsertSite({ domain: site.domain, status: "failed", lastError: "no_capture" });
-  if (site.approved_at) await purgeSite(site.id);
+  if (site.approved_at) await purgeSiteWhenCommitted(site.id);
   await recordEvent(site.id, "judge_failed", { code: "no_capture" });
 }
 
 // A site whose judge never gave a valid answer (`err` is the SchemaError) fails.
 export async function failJudgement(site, err, by) {
   await upsertSite({ domain: site.domain, status: "failed", lastError: `judge_schema: ${err.message}`.slice(0, 500), judgedAt: new Date().toISOString() });
-  if (site.approved_at) await purgeSite(site.id);
+  if (site.approved_at) await purgeSiteWhenCommitted(site.id);
   await recordEvent(site.id, "judge_failed", { code: "schema", message: err.message, ...by });
 }
 
@@ -298,7 +290,7 @@ export async function applyJudgement(site, judgement, by) {
   await reindexSite(site.id);
   // A site that was approved before (a re-judge, or a recapture of an old one)
   // and is not now leaves public view: drop its images from the CDN cache.
-  if (status !== "approved" && site.approved_at) await purgeSite(site.id);
+  if (status !== "approved" && site.approved_at) await purgeSiteWhenCommitted(site.id);
   await recordEvent(site.id, "judged", {
     status, quality: judgement.quality, capture_ok: judgement.capture_ok,
     ...(judgement.capture_ok ? {} : { capture_problem: judgement.capture_problem }),

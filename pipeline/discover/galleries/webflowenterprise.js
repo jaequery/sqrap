@@ -13,7 +13,7 @@
 // page an earlier run reached. robots.txt allows all of experts.webflow.com and
 // webflow.com/@ profiles.
 import * as cheerio from "cheerio";
-import { galleryCursor, knownSourceRefs, setGalleryCursor } from "../../../lib/db.js";
+import { galleryCursor, knownSourceRefs, setGalleryCursor } from "../../store.js";
 import { countryCode } from "../country.js";
 import { fetchHtml } from "../http.js";
 

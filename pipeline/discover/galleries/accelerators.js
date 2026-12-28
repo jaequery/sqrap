@@ -5,7 +5,7 @@
 // publishes no cohort years (Founders Inc) yields its whole portfolio, as long
 // as it stays under MAX_UNDATED companies. Companies whose page is already some
 // site's sourceRef are skipped before their page is fetched.
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { PROGRAMS } from "../../accelerators/index.js";
 import { industryFromTags } from "../industry.js";
 

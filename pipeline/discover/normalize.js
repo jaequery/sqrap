@@ -1,7 +1,7 @@
 // Turns a candidate URL into the site Sqrap stores: a canonical https://<host>/
 // URL and its registrable domain, or a reason it is refused.
 import { getDomain } from "tldts";
-import { isOptedOut } from "../../lib/db.js";
+import { isOptedOut } from "../store.js";
 import { resolveRedirects } from "./http.js";
 
 // Galleries, aggregators and social networks: never a site to capture. Medium is

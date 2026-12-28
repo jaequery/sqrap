@@ -12,7 +12,7 @@
 // are Framer templates, not sites, and are not read. robots.txt allows everything.
 // It keeps the normal quality bar.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://webcity.design";

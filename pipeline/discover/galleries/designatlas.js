@@ -7,7 +7,7 @@
 // (/websites?region=<slug>). Pages already stored as a site's sourceRef are not
 // fetched again. robots.txt allows the site pages to every crawler.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://designatlas.in";

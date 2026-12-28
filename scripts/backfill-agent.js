@@ -12,7 +12,7 @@ import { parseArgs } from "node:util";
 import sharp from "sharp";
 import { all, get, setAgentImages, tx, value } from "../lib/db.js";
 import { publicSites } from "../lib/queries.js";
-import { readShot, removeShots } from "../lib/shots.js";
+import { putShot, readShot, removeShots } from "../lib/shots.js";
 import { AGENT_IMAGE } from "../lib/taxonomy.js";
 import { agentRaw, writeAgentTiles } from "../pipeline/agent-images.js";
 
@@ -37,13 +37,13 @@ async function backfillScreen(sc) {
   const base = (sc.full_path || sc.lg_path || "").replace(/-(full|lg)\.webp$/, "");
   const full = await source(sc.full_path, width);
   const image = full ?? (await source(sc.lg_path, width));
-  const tiles = image && base ? await writeAgentTiles(await agentRaw(image, sc.platform), `${base}-${sc.id.slice(0, 8)}`) : [];
+  const tiles = image && base ? await writeAgentTiles(await agentRaw(image, sc.platform), `${base}-${sc.id.slice(0, 8)}`, putShot) : [];
   return save("screens", sc, !tiles.length ? "recapture" : full ? "full" : "top_only", tiles);
 }
 
 async function backfillSection(x) {
   const image = await source(x.img_path, AGENT_IMAGE.width[x.platform]);
-  const tiles = image ? await writeAgentTiles(await agentRaw(image, x.platform), x.img_path.replace(/\.webp$/, "")) : [];
+  const tiles = image ? await writeAgentTiles(await agentRaw(image, x.platform), x.img_path.replace(/\.webp$/, ""), putShot) : [];
   return save("sections", x, tiles.length ? "full" : "recapture", tiles);
 }
 

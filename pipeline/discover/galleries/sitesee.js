@@ -3,7 +3,7 @@
 // links out to it with a "Visit" button and lists its tags. Pages already
 // stored as a site's sourceRef are not fetched again.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { industryFromTags } from "../industry.js";
 

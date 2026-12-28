@@ -5,7 +5,7 @@
 // site's sourceRef are not fetched again. The page's subject tags are mapped
 // to an industry; its layout, tone, element and builder tags are ignored.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { industryFromTags } from "../industry.js";
 

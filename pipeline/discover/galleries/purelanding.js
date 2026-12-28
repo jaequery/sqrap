@@ -10,7 +10,7 @@
 // templates (Webflow and Framer template links, "template" in the title or
 // slug) are skipped. robots.txt allows everything.
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { industryFromTags } from "../industry.js";
 

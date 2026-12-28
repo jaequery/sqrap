@@ -240,7 +240,7 @@ async function cleanScreenFiles(r, written) {
     const fullPath = `${base}-full.webp`;
     const info = await writeWebp(cut, fullPath, 80);
     written.push(fullPath);
-    const tiles = await writeAgentTiles(await agentRaw(cut, sc.platform), base);
+    const tiles = await writeAgentTiles(await agentRaw(cut, sc.platform), base, putShot);
     written.push(...tiles.map((t) => t.path));
     screenUpdate = { fullPath, height: info.height, tiles };
   }
@@ -258,7 +258,7 @@ async function cleanScreenFiles(r, written) {
       await writeWebp(await cropTop(sm, share), smPath, 78);
       written.push(smPath);
     }
-    const tiles = await writeAgentTiles(await agentRaw(img, sc.platform), imgPath.replace(/\.webp$/, ""));
+    const tiles = await writeAgentTiles(await agentRaw(img, sc.platform), imgPath.replace(/\.webp$/, ""), putShot);
     written.push(...tiles.map((t) => t.path));
     straddleUpdate = { id: s.id, height, imgPath, smPath, tiles };
   }

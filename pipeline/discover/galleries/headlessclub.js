@@ -9,7 +9,7 @@
 // tags are mapped to an industry, E-commerce when none fits. robots.txt allows
 // /site/* (only /studio, /api and /preview are disallowed).
 import * as cheerio from "cheerio";
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 
 const BASE = "https://theheadlessclub.com";

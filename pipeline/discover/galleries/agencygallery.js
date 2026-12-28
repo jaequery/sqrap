@@ -18,7 +18,7 @@
 // are Agency & Portfolio; the few that are not agencies (an architecture studio, a
 // hotel group, a music brand) map to their own industry. robots.txt allows every
 // crawler outside /api/ and /fragments/.
-import { knownSourceRefs } from "../../../lib/db.js";
+import { knownSourceRefs } from "../../store.js";
 import { fetchHtml } from "../http.js";
 import { candidateDomain } from "../normalize.js";
 

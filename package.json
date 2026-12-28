@@ -19,6 +19,7 @@
     "pipeline": "node scripts/pipeline.js",
     "pipeline:local": "node scripts/pipeline-local.js",
     "pipeline:cloud": "node scripts/pipeline-cloud.js",
+    "retry:infra": "node scripts/retry-infra.js",
     "agent:judge": "node scripts/agent-judge.js",
     "agent:score": "node scripts/agent-score.js",
     "pipeline:status": "node scripts/pipeline-status.js",

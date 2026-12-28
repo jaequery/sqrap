@@ -1,7 +1,7 @@
 ---
 type: code
 title: Capture pipeline and judge
-description: How sites are discovered, captured, judged by Claude and embedded, on the owner's machine (pipeline:local, Claude Code judge) or Fredrin Cloud (agent:score, the agent is the judge, through the operator API); the Vercel crons are off.
+description: How sites are discovered, captured, judged by Claude and embedded, on the owner's machine (pipeline:local, Claude Code judge) or Fredrin Cloud (pipeline:cloud and agent:score, the agent is the judge, all through the operator API); the Vercel crons are off.
 resource:
   - pipeline/run.js
   - pipeline/capture.js
@@ -14,6 +14,10 @@ resource:
   - scripts/agent-judge.js
   - scripts/agent-score.js
   - lib/operator-work.js
+  - lib/operator-capture.js
+  - lib/capture-store.js
+  - pipeline/store.js
+  - pipeline/store-api.js
   - pipeline/embed.js
   - pipeline/embed-sites.js
   - app/api/cron/pipeline/route.js
@@ -40,12 +44,22 @@ resource:
   `applyPageTags`, `imageryRequest` / `applyImagery`), so the operator API
   (`claimWork`, `answerWork` in `lib/operator-work.js`) can run them in two
   requests. Leases in `operator_leases` say who holds a site
-  (`releaseExpiredLeases`); its `home_tagged` event leaves the site to the
-  "finish" claim, which looks for `tagged`.
+  (`releaseExpiredLeases`).
+- `pipeline/capture.js` and `pipeline/discover/` store through `pipeline/store.js`:
+  `store-db.js` by default, `apiStore` (`store-api.js`) after `useStore`. The
+  server side is `lib/operator-capture.js` (`claimCapture`, `checkCapture`,
+  `grantUploads`, `savePage`); both ends write rows with `storePage` in
+  `lib/capture-store.js`. Images go to a new folder per page, so nothing live is
+  overwritten; `sweepUploads` deletes what was never used.
+- A site's events mark its way through the operator API: `home_tagged`,
+  `subpages_captured`, `tagged` (`OPERATOR_CLAIMS` in `lib/db.js`). The direct
+  "finish" claim takes any approved site without `tagged` and without a lease.
+- `applyRetries` (`lib/infra-retries.js`, `npm run retry:infra`) re-queues sites
+  that failed through our own breakdowns, once each.
 - `pipeline/embed.js` makes SigLIP image vectors; `pipeline/embed-sites.js`
   makes one local BGE small text vector per public site (`embedSitesNew`).
 - Production: `npm run pipeline:local` (`scripts/pipeline-local.js`) from a
-  Fredrin Automation on the owner's machine. On Fredrin Cloud,
-  `npm run agent:score` scores what is captured with only `SQRAP_INGEST_TOKEN`;
-  `npm run pipeline:cloud` is the whole pass (`runPass`) and needs the database
-  and Blob keys. The Vercel cron routes answer 410 unless `SQRAP_CRON_PIPELINE=1`.
+  Fredrin Automation on the owner's machine (`runPass` in `pipeline/pass.js`).
+  On Fredrin Cloud, `npm run pipeline:cloud` discovers, captures and embeds and
+  `npm run agent:score` judges and tags, both with only `SQRAP_INGEST_TOKEN`. The
+  Vercel cron routes answer 410 unless `SQRAP_CRON_PIPELINE=1`.

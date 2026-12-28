@@ -20,6 +20,7 @@
     "pipeline:local": "node scripts/pipeline-local.js",
     "pipeline:cloud": "node scripts/pipeline-cloud.js",
     "agent:judge": "node scripts/agent-judge.js",
+    "agent:score": "node scripts/agent-score.js",
     "pipeline:status": "node scripts/pipeline-status.js",
     "search:reindex": "node scripts/search-reindex.js",
     "color:backfill": "node scripts/color-backfill.js",

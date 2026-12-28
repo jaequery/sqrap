@@ -176,13 +176,17 @@ export function schemaErrors(schema, value, at = "answer") {
   return [];
 }
 
-function check(text, schema, validate) {
-  let value;
+function parse(text) {
   try {
-    value = JSON.parse(text);
+    return JSON.parse(text);
   } catch (err) {
     throw new SchemaError(`answer is not JSON (${err.message})`);
   }
+}
+
+// The validated answer, or a SchemaError naming what is wrong, one problem per
+// line. Shared with the operator API (lib/operator-work.js).
+export function checkAnswer(value, schema, validate) {
   const errors = schemaErrors(schema, value);
   if (errors.length) throw new SchemaError(errors.slice(0, 12).join("\n"));
   return validate(value);
@@ -199,8 +203,9 @@ const LABEL = 30;
 // Section crops are small and come up to 11 to a call, and an agent opens each
 // file in a step of its own. So they are laid out in rows on as few sheets as
 // fit, each under its id ("s3"), in reading order.
-// `crops` is [{ label, data }]; returns [{ labels, data }].
-async function sheets(crops) {
+// `crops` is [{ label, data }]; returns [{ labels, data }]. The crops of one
+// sheet laid out again on their own give the same sheet.
+export async function sheets(crops) {
   const pages = [];
   let page = null;
   let x, y, rowHeight;
@@ -231,36 +236,48 @@ async function sheets(crops) {
   })));
 }
 
-// The SDK's content array as the request's parts ({ text } and { image: file }),
-// with the images written to `dir`. "Section <id> (<platform>)" and the image
-// after it (tagSite) become a line and a place on a sheet.
-async function writeParts(content, dir) {
+// A content array as an agent's request parts: { text } and { image }, where
+// `read(block)` gives an image block's JPEG and `save(data, blocks)` stores one
+// image, made from one block or from a sheet's ({ label, block }), and returns
+// its reference. "Section <id> (<platform>)" and the image after it (tagSite)
+// become a line and a place on a sheet.
+export async function agentParts(content, { read, save }) {
+  const isImage = (block) => block && block.type !== "text";
+  const data = new Map(await Promise.all(content.filter(isImage).map(async (block) => [block, await read(block)])));
   const parts = [];
   const crops = [];
-  let images = 0;
-  const save = async (data) => {
-    const file = path.join(dir, `image-${++images}.jpg`);
-    await writeFile(file, data);
-    return file;
-  };
   const flush = async () => {
-    for (const sheet of await sheets(crops.splice(0))) {
-      parts.push({ text: `Sheet with ${sheet.labels.join(", ")}, left to right, top to bottom, each crop under its id:` }, { image: await save(sheet.data) });
+    const waiting = crops.splice(0);
+    for (const sheet of await sheets(waiting)) {
+      const image = await save(sheet.data, waiting.filter((c) => sheet.labels.includes(c.label)).map(({ label, block }) => ({ label, block })));
+      parts.push({ text: `Sheet with ${sheet.labels.join(", ")}, left to right, top to bottom, each crop under its id:` }, { image });
     }
   };
   for (const [i, block] of content.entries()) {
-    if (block.type === "image") {
-      const data = Buffer.from(block.source.data, "base64");
+    if (isImage(block)) {
       const label = /^Section (s\d+) \(/.exec(content[i - 1]?.text ?? "")?.[1];
-      if (label) crops.push({ label, data });
-      else parts.push({ image: await save(data) });
-    } else if (block.type === "text") {
-      if (!content[i + 1] || content[i + 1].type !== "image") await flush();
+      if (label) crops.push({ label, block, data: data.get(block) });
+      else parts.push({ image: await save(data.get(block), [{ label: null, block }]) });
+    } else {
+      if (!isImage(content[i + 1])) await flush();
       parts.push({ text: block.text });
     }
   }
   await flush();
   return parts;
+}
+
+// The parts of the SDK's content array, with the images written to `dir`.
+function writeParts(content, dir) {
+  let images = 0;
+  return agentParts(content, {
+    read: (block) => Buffer.from(block.source.data, "base64"),
+    save: async (data) => {
+      const file = path.join(dir, `image-${++images}.jpg`);
+      await writeFile(file, data);
+      return file;
+    },
+  });
 }
 
 /* ---------- One structured call ---------- */
@@ -304,7 +321,7 @@ export async function askAgent({ kind, system, content, schema, validate }) {
       await rm(answerFile, { force: true });
       const verdict = (v) => writeJson(inMailbox("verdicts", `${path.basename(String(answer.nonce))}.json`), v);
       try {
-        const value = check(answer.text, schema, validate);
+        const value = checkAnswer(parse(answer.text), schema, validate);
         // Off the open list before the agent hears about it and asks for the next one.
         await rm(dir, { recursive: true, force: true });
         await verdict({ ok: true });

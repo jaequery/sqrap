@@ -49,6 +49,16 @@ export default function Page() {
       </header>
 
       <main className="main">
+        {/* The Sqrap film: a poster until it is pressed, then lib/sqrap.js plays it in #lightbox and hides this outside the unfiltered home view. */}
+        <button className="film-hero" id="film-hero" type="button" data-film aria-label="Watch the Sqrap film, 43 seconds">
+          <img src="/film/sqrap-film-poster.jpg" width={1920} height={1080} alt="" fetchPriority="high"
+            srcSet="/film/sqrap-film-poster-640.webp 640w, /film/sqrap-film-poster-960.webp 960w, /film/sqrap-film-poster-1440.webp 1440w, /film/sqrap-film-poster-1920.webp 1920w"
+            sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1100px) calc(100vw - 48px), 960px" />
+          <span className="film-play" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M8 5.2v13.6a.6.6 0 0 0 .92.5l10.6-6.8a.6.6 0 0 0 0-1L8.92 4.7A.6.6 0 0 0 8 5.2Z" /></svg>
+          </span>
+          <span className="film-time" aria-hidden="true">0:43</span>
+        </button>
         {/* Server-rendered, so agents that fetch the page without running JS read it too. lib/sqrap.js hides it outside the browse views. */}
         <p className="agent-note" id="agent-note">
           <b>The 100% free, open-source alternative to Mobbin.</b> {FREE_DETAIL}{" "}

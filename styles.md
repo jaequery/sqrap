@@ -73,7 +73,7 @@ Display headings are weight **500**, never bold. Only the wordmark uses 600.
 |---|---|---|
 | `--gutter` | 48px | Page side padding, shared by the top bar and the content. 24px at ≤1100px, 16px at ≤640px |
 | Top bar padding | 24px × `--gutter` | 16px tall padding on phones |
-| Top-bar end gap | 40px | Between search and About; 20px on phones |
+| Top-bar end gap | 40px | Between search and the links; 14px on phones, with at least 12px between the mark and search |
 | Brand gap | 10px | Between the mark and the wordmark |
 | Sentence filter | max-width 1100px, centred, ~70px above it (the agent note takes the top of that space) | 56px from the sentence's count line to the grid |
 | Site page | Back link, then the header 40px below, controls 48px below it, attribution 20px below, grid 40px below | Header max-width 900px, centred |
@@ -114,8 +114,10 @@ Chevrons and clear buttons are 14px in `--mute`.
 - **Right** (`.topbar-end`): the search field, then an "About" text link
   (`.top-link`) that opens the About dialog, then a "Liked" `.top-link` to
   `#/liked` and a "Boards" one to `#/boards` (`--ink` while that view is open,
-  `aria-current="page"`). At ≤640px Liked and Boards leave the bar so it fits;
-  the account menu has both.
+  `aria-current="page"`).
+- **≤640px**: the wordmark is hidden and the mark stands alone (the link keeps
+  its "Sqrap home" label), so search, About, Liked, Boards and Sign in all fit.
+  `.top-link` drops to 15px.
 - Signed out, a "Sign in" `.top-link` follows Boards. Signed in, a 32px round
   avatar (`.avatar`, the initial on `--chip`, `--surface-2` on hover or while
   open) opens the account menu: a `.menu` right-aligned under it with the email
@@ -155,7 +157,8 @@ Sqrap film sits above the agent note as one `<button>` around its poster.
   `--bg` fill (`--surface` on hover), a solid `--ink` triangle, `--shadow-pop`.
 - **Length** (`.film-time`): a `0:43` pill 14px from the bottom right corner,
   `--scrim` fill, `--bg` text at 12.5px, tabular numerals.
-- The poster has fixed dimensions and WebP sizes in `public/film/`. There is no
+- The poster has fixed dimensions and WebP sizes in `public/film/`, next to the
+  film (`sqrap-film-1080-v2.webm`, `sqrap-film-720-v2.mp4`). There is no
   `<video>` on the page until the button is pressed; the film then opens in the
   lightbox. Never put text over the poster beyond the length.
 
@@ -353,5 +356,5 @@ under `prefers-reduced-motion`.
 - **≤1100px**: the gutter shrinks to 24px.
 - **<1280px / <960px / <560px**: the browse grids go to 3, 2 and 1 columns.
 - **≤640px**: the gutter is 16px, the search field hides behind its icon, the
-  site name drops to 36px and dialogs pad 24px. The top bar must fit at 375px.
+  site name drops to 36px and dialogs pad 24px. The top bar must fit at 360px.
 - There is never any horizontal page scroll.

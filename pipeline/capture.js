@@ -20,7 +20,7 @@ import { findSections, guessSectionType, outlineSections } from "./sections.js";
 import { extractTokens } from "./tokens.js";
 import { collectLinks, pickSubpages, registrableDomain } from "./links.js";
 import { assertAllowed, OptedOut } from "./robots.js";
-import { failHome, finishSubpages, isOptedOut, loadSite, openImages, saveHome, saveSubpage, startHome } from "./store.js";
+import { failHome, finishSubpages, isOptedOut, loadSite, openImages, replacePage, saveHome, saveSubpage, startHome } from "./store.js";
 
 export { closeBrowser };
 
@@ -280,7 +280,7 @@ function siteUrl(site) {
 // Used by scripts/dedupe-sections.js.
 export function recapturePage(site, page) {
   const url = page.url || new URL(page.path, siteUrl(site)).href;
-  return capturePage(site, { url, path: page.path, pattern: page.pattern }, saveSubpage);
+  return capturePage(site, { url, path: page.path, pattern: page.pattern }, replacePage);
 }
 
 // Captures a site's home page at both viewports and marks the site captured.

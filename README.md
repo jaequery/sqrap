@@ -1379,7 +1379,7 @@ stored or touch accounts.
 | `POST /api/operator/embeddings/claim`, `POST /api/operator/embeddings` | `{ kind, limit }` → images (`/shots/…` paths) or site texts without a current vector; `{ kind, model, items: [{ id, vector }] }` stores them |
 | `POST /api/operator/discovery/known`, `/cursor` | which domains and source references are known; where a paged gallery was left |
 | `POST /api/operator/chores` | frees the sites of dead runs, deletes unused uploads, retries CDN purges |
-| `GET`, `POST /api/operator/retries` | failed sites that were our fault: a list by reason, or with `{ apply: true, limit }` the retry (`npm run retry:infra`) |
+| `GET`, `POST /api/operator/retries` | failed sites that were our fault: a list by reason, or with `{ apply: true, limit, id }` the retry, once per random `id` (`npm run retry:infra`) |
 
 ```sh
 curl -X POST https://www.sqrap.com/api/operator/sites -H "Authorization: Bearer $SQRAP_INGEST_TOKEN" \

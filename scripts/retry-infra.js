@@ -7,6 +7,7 @@
 //        npm run retry:infra -- --apply [--limit 100] [--verbose]   do it
 // A site is retried this way once, ever. --limit (at most 500) takes the oldest
 // failures first. --verbose names every site.
+import { randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 import { ask } from "../pipeline/operator-client.js";
 
@@ -26,7 +27,7 @@ if (!Number.isInteger(limit) || limit < 1) {
 
 try {
   const r = values.apply
-    ? await ask(null, "POST", "retries", { apply: true, limit })
+    ? await ask(null, "POST", "retries", { apply: true, limit, id: randomUUID() })
     : await ask(null, "GET", `retries?limit=${limit}`);
   const print = (groups) => {
     for (const g of groups) {

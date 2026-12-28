@@ -41,6 +41,8 @@ export const startHome = via("startHome");
 // what capturePage measured, `images` what openImages returned.
 export const saveHome = via("saveHome");
 export const saveSubpage = via("saveSubpage");
+// The same for one page captured again outside a run; only with a database.
+export const replacePage = via("replacePage");
 export const failHome = via("failHome");
 // finishSubpages(site, paths, skipped): the subpages this capture picked, and
 // { path, code, message } of those it could not capture.

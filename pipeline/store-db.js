@@ -1,7 +1,7 @@
 // The direct store behind ./store.js: Postgres (lib/db.js) and the shots store
 // (lib/shots.js), for the pipeline, the admin and every CLI that holds those keys.
 import { getSite, getSiteByDomain, isOptedOut, recordEvent, upsertSite } from "../lib/db.js";
-import { storeFailure, storeHome, storePage, storeSubpagesDone } from "../lib/capture-store.js";
+import { storeFailure, storeHome, storePage, storeSubpage, storeSubpagesDone } from "../lib/capture-store.js";
 import { putShot } from "../lib/shots.js";
 import { normalizeCandidate } from "./discover/normalize.js";
 
@@ -34,7 +34,9 @@ export const openImages = (site) => ({ dir: `${site.id}/`, put: putShot });
 export const startHome = (site) => upsertSite({ domain: site.domain, status: "capturing" });
 
 export const saveHome = (site, page) => storeHome(site, page);
-export const saveSubpage = (site, page) => storePage(site, page);
+export const saveSubpage = (site, page) => storeSubpage(site, page);
+// One page of a site again, outside a capture run (recapturePage).
+export const replacePage = (site, page) => storePage(site, page);
 
 // A site the pipeline claimed (queued) goes back to discovered on a retryable failure.
 export const failHome = (site, err) => storeFailure(site, err, site.status === "queued" ? "discovered" : site.status);

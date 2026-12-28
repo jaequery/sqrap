@@ -160,7 +160,7 @@ Sqrap film sits above the agent note as one `<button>` around its poster.
 - **Length** (`.film-time`): a `0:43` pill 14px from the bottom right corner,
   `--scrim` fill, `--bg` text at 12.5px, tabular numerals.
 - The poster has fixed dimensions and WebP sizes in `public/film/`, next to the
-  film (`sqrap-film-1080-v2.webm`, `sqrap-film-720-v2.mp4`). There is no
+  film (`sqrap-film-1080-v3.mp4`, `sqrap-film-720-v3.mp4` at ≤640px). There is no
   `<video>` on the page until the button is pressed; the film then opens in the
   lightbox. Never put text over the poster beyond the length.
 

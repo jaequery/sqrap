@@ -1891,7 +1891,7 @@ after verifying the sqrap.com domain.
 - `app/page.jsx`: the page shell
 - `app/Sqrap.jsx`: client component that mounts the renderer
 - `app/styles.css`: design tokens and components
-- `public/film/`: the home page film (WebM first, MP4 fallback) and its poster (JPG plus WebP sizes). Served with a one-year immutable cache (`next.config.mjs`), so give a new cut new file names
+- `public/film/`: the home page film (`sqrap-film-1080-v2.webm` first, `sqrap-film-720-v2.mp4` as fallback) and its poster (JPG plus WebP sizes). Served with a one-year immutable cache (`next.config.mjs`), so give a new cut new file names
 - `styles.md`: the style guide those tokens come from
 - `lib/db.js`: the Postgres pool and query helpers (server only)
 - `lib/shots.js`: reading, writing and deleting captured images (Vercel Blob, or local disk without a token), and purging them from the CDN cache

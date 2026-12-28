@@ -686,12 +686,13 @@ dialog p code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--
 /* Phones: the search field hides behind an icon and covers the bar when open. */
 @media (max-width: 640px) {
   :root { --gutter: 16px; }
-  .topbar { padding: 16px var(--gutter); }
-  .topbar-end { gap: 20px; }
-  /* No room beside Sign in: the bar would widen the page. The account menu has both. */
-  #liked-link, #boards-link { display: none; }
+  /* The mark stands alone, so every link fits beside Sign in down to 360px. */
+  .topbar { padding: 16px var(--gutter); gap: 12px; }
+  .wordmark { display: none; }
+  .topbar-end { gap: 14px; }
+  .top-link { font-size: 15px; }
   .search-toggle {
-    display: grid; place-items: center; width: 40px; height: 40px; margin-right: -8px;
+    display: grid; place-items: center; width: 40px; height: 40px; margin-right: -6px;
     border: 0; border-radius: var(--r-pill); background: none; color: var(--ink); cursor: pointer;
   }
   .search-toggle:hover { background: var(--chip); }

@@ -6,16 +6,22 @@
 // image treatment and hero description, for pages tagged before the tag call
 // returned them. All write through lib/db.js and log
 // token usage as events.
+//
+// Each is made of a half that builds the request (judgeRequest, styleRequest,
+// tagBatches + tagRequest, imageryRequest) and a half that stores the answer
+// (applyJudgement, applyStyle, applyPageTags, applyImagery, and the fail…
+// ones), with the model's answer awaited in between. The operator API
+// (lib/operator-work.js) runs the same halves in two separate requests.
 import Anthropic from "@anthropic-ai/sdk";
 import { gatewayToken, rejectGatewayKey } from "../../lib/gateway-auth.js";
-import { all, get, getSite, getSiteByDomain, recordEvent, run, tx, upsertSite } from "../../lib/db.js";
+import { addPendingPurge, afterCommit, all, get, getSite, getSiteByDomain, inTx, recordEvent, run, tx, upsertSite } from "../../lib/db.js";
 import { publicSites } from "../../lib/queries.js";
 import { reindexSite } from "../../lib/search.js";
 import { purgeSiteShots } from "../../lib/shots.js";
 import { isCuratedSource } from "../discover/curated-sources.js";
 import { AGENT_MODEL, askAgent } from "./agent.js";
 import { askClaudeCode, CLAUDE_CODE_MODEL, ClaudeCodeMissing } from "./claude-code.js";
-import { imageBlock } from "./images.js";
+import { loadContent } from "./images.js";
 import { IMAGERY_SYSTEM, JUDGE_SYSTEM, STYLE_SYSTEM, TAG_SYSTEM, judgeUserText } from "./prompt.js";
 import {
   IMAGERY_SCHEMA, JUDGE_SCHEMA, SchemaError, STYLE_SCHEMA, TAG_SCHEMA, validateImagery, validateJudgement, validateStyle, validateTags,
@@ -125,13 +131,14 @@ function addUsage(total, u) {
 
 /* ---------- One structured call ---------- */
 
-const KINDS = new Map([[JUDGE_SCHEMA, "judge"], [TAG_SCHEMA, "tags"], [STYLE_SCHEMA, "style"], [IMAGERY_SCHEMA, "imagery"]]);
-
-// Sends one request whose answer must be JSON matching `schema`, validates it
-// with `validate`, and retries once on an invalid answer. Throws SchemaError
+// Sends one request ({ kind, system, content, schema, validate, effort }, its
+// shots not loaded yet) whose answer must be JSON matching `schema`, validates
+// it with `validate`, and retries once on an invalid answer. Throws SchemaError
 // after the second invalid answer; API errors propagate after the SDK's retries.
-async function ask({ system, content, schema, validate, effort, usage, model = judgeModel() }) {
-  if (viaAgent()) return askAgent({ kind: KINDS.get(schema), system, content, schema, validate });
+async function ask(request, { usage, model = judgeModel() }) {
+  const { kind, system, schema, validate, effort } = request;
+  const content = await loadContent(request.content);
+  if (viaAgent()) return askAgent({ kind, system, content, schema, validate });
   if (viaClaudeCode()) return askViaClaudeCode({ system, content, schema, validate, usage, model });
   // The server-side fallback beta is Anthropic-only; the gateway routes on its own.
   const fallback = !viaGateway() && FALLBACK_MODELS.has(model);
@@ -205,69 +212,73 @@ async function homeScreens(siteId) {
   return { page, screens: Object.fromEntries(rows.map((r) => [r.platform, r])) };
 }
 
-// The image blocks of a site's home folds, desktop first, each after a label.
-async function foldBlocks(screens) {
+// A site's home folds, desktop first, each after a label.
+function foldBlocks(screens) {
   const content = [];
   for (const platform of ["desktop", "mobile"]) {
     if (!screens[platform]) continue;
-    content.push({ type: "text", text: `${platform === "desktop" ? "Desktop" : "Mobile"} fold:` }, await imageBlock(screens[platform].lg_path));
+    content.push({ type: "text", text: `${platform === "desktop" ? "Desktop" : "Mobile"} fold:` }, { type: "shot", path: screens[platform].lg_path });
   }
   return content;
 }
 
+// Who answered, for events and quality notes: { model, usage, cost }.
+const answeredBy = (model, usage) => ({ model: modelLabel(model), usage, cost: costOf(usage, model) });
+
+// Drops a site that left public view from the CDN. Inside a transaction it
+// waits for the commit, with a pending purge stored in case the process dies
+// in between.
+async function purgeSite(siteId) {
+  if (inTx()) await addPendingPurge(siteId, "waiting for the commit");
+  await afterCommit(() => purgeSiteShots(siteId));
+}
+
 /* ---------- Judging ---------- */
 
-// Judges a captured site from its desktop and mobile home folds. With
-// `dryRun` nothing is written. Returns { site, status, judgement, usage, cost }.
-export async function judgeSite(siteOrId, { dryRun = false } = {}) {
-  const site = await resolveSite(siteOrId);
+// The judge's request for a site, or null when it has no home capture.
+export async function judgeRequest(site) {
   const { page, screens } = await homeScreens(site.id);
-  const usage = {};
+  if (!screens.desktop && !screens.mobile) return null;
+  const content = foldBlocks(screens);
+  content.push({ type: "text", text: judgeUserText({ domain: site.domain, title: page.title, hasDesktop: !!screens.desktop, hasMobile: !!screens.mobile }) });
+  return { kind: "judge", system: JUDGE_SYSTEM, content, schema: JUDGE_SCHEMA, validate: validateJudgement, effort: "medium" };
+}
 
-  if (!screens.desktop && !screens.mobile) {
-    if (!dryRun) {
-      await upsertSite({ domain: site.domain, status: "failed", lastError: "no_capture" });
-      if (site.approved_at) await purgeSiteShots(site.id);
-      await recordEvent(site.id, "judge_failed", { code: "no_capture" });
-    }
-    return { site, status: "failed", error: "no_capture", usage, cost: 0 };
-  }
+// A site with no home capture to judge fails.
+export async function failNoCapture(site) {
+  await upsertSite({ domain: site.domain, status: "failed", lastError: "no_capture" });
+  if (site.approved_at) await purgeSite(site.id);
+  await recordEvent(site.id, "judge_failed", { code: "no_capture" });
+}
 
-  if (!judgeEnabled()) throw new JudgeDisabled(); // fail fast, before touching the site's status
-  // A site the pipeline already moved to judging goes back to captured on an API error.
-  const previousStatus = site.status === "judging" ? "captured" : site.status;
-  if (!dryRun) await upsertSite({ domain: site.domain, status: "judging" });
+// A site whose judge never gave a valid answer (`err` is the SchemaError) fails.
+export async function failJudgement(site, err, by) {
+  await upsertSite({ domain: site.domain, status: "failed", lastError: `judge_schema: ${err.message}`.slice(0, 500), judgedAt: new Date().toISOString() });
+  if (site.approved_at) await purgeSite(site.id);
+  await recordEvent(site.id, "judge_failed", { code: "schema", message: err.message, ...by });
+}
 
-  let judgement;
-  try {
-    const content = await foldBlocks(screens);
-    content.push({ type: "text", text: judgeUserText({ domain: site.domain, title: page.title, hasDesktop: !!screens.desktop, hasMobile: !!screens.mobile }) });
-    judgement = await ask({ system: JUDGE_SYSTEM, content, schema: JUDGE_SCHEMA, validate: validateJudgement, effort: "medium", usage });
-  } catch (err) {
-    const cost = costOf(usage);
-    if (dryRun) throw err;
-    if (err instanceof SchemaError) {
-      await upsertSite({ domain: site.domain, status: "failed", lastError: `judge_schema: ${err.message}`.slice(0, 500), judgedAt: new Date().toISOString() });
-      if (site.approved_at) await purgeSiteShots(site.id);
-      await recordEvent(site.id, "judge_failed", { code: "schema", message: err.message, model: modelLabel(judgeModel()), usage, cost });
-      return { site: await getSite(site.id), status: "failed", error: err.message, usage, cost };
-    }
-    // API or local error: leave the site as it was so a later run retries it,
-    // with the reason on the site (a later successful judge clears it).
-    // The SDK's message already starts with the HTTP status ("402 {...}").
-    const message = String(err.message).replace(new RegExp(`^${err.status ?? "-"}\\s+`), "");
-    await upsertSite({ domain: site.domain, status: previousStatus, lastError: `judge_error: ${err.status ?? "-"} ${message.slice(0, 200)}` });
-    await recordEvent(site.id, "judge_error", { message: String(err.message).slice(0, 500), status: err.status ?? null, model: modelLabel(judgeModel()), usage, cost });
-    throw err;
-  }
+// A judgement that did not happen (an API or local error): the site goes to
+// `status`, where a later run retries it, with the reason on the site (a later
+// successful judge clears it).
+export async function deferJudgement(site, status, err, by) {
+  // The SDK's message already starts with the HTTP status ("402 {...}").
+  const message = String(err.message).replace(new RegExp(`^${err.status ?? "-"}\\s+`), "");
+  await upsertSite({ domain: site.domain, status, lastError: `judge_error: ${err.status ?? "-"} ${message.slice(0, 200)}` });
+  await recordEvent(site.id, "judge_error", { message: String(err.message).slice(0, 500), status: err.status ?? null, ...by });
+}
 
-  const cost = costOf(usage);
+const verdictOf = (site, judgement) => {
   const bar = minQualityFor(site);
-  const status = !judgement.capture_ok ? "failed" : judgement.quality >= bar ? "approved" : "rejected";
-  if (dryRun) return { site, status, minQuality: bar, judgement, usage, cost };
+  return { bar, status: !judgement.capture_ok ? "failed" : judgement.quality >= bar ? "approved" : "rejected" };
+};
 
+// Stores a validated judgement of `site` (its row from before the judgement):
+// approved, rejected or failed (bad_capture). Returns the new status.
+export async function applyJudgement(site, judgement, by) {
+  const { bar, status } = verdictOf(site, judgement);
   const now = new Date().toISOString();
-  const notes = { scores: judgement.scores, reasons: judgement.verdict_reasons, model: modelLabel(judgeModel()), min_quality: bar };
+  const notes = { scores: judgement.scores, reasons: judgement.verdict_reasons, model: by.model, min_quality: bar };
   if (!judgement.capture_ok) {
     // A bad capture counts as a capture attempt, so `--retry-failed` gives up
     // on a site whose captures keep coming out wrong instead of retrying forever.
@@ -287,22 +298,122 @@ export async function judgeSite(siteOrId, { dryRun = false } = {}) {
   await reindexSite(site.id);
   // A site that was approved before (a re-judge, or a recapture of an old one)
   // and is not now leaves public view: drop its images from the CDN cache.
-  if (status !== "approved" && site.approved_at) await purgeSiteShots(site.id);
+  if (status !== "approved" && site.approved_at) await purgeSite(site.id);
   await recordEvent(site.id, "judged", {
     status, quality: judgement.quality, capture_ok: judgement.capture_ok,
     ...(judgement.capture_ok ? {} : { capture_problem: judgement.capture_problem }),
-    model: modelLabel(judgeModel()), usage, cost,
+    ...by,
   });
-  return { site: await getSite(site.id), status, judgement, usage, cost };
+  return status;
+}
+
+// Judges a captured site from its desktop and mobile home folds. With
+// `dryRun` nothing is written. Returns { site, status, judgement, usage, cost }.
+export async function judgeSite(siteOrId, { dryRun = false } = {}) {
+  const site = await resolveSite(siteOrId);
+  const request = await judgeRequest(site);
+  const usage = {};
+
+  if (!request) {
+    if (!dryRun) await failNoCapture(site);
+    return { site, status: "failed", error: "no_capture", usage, cost: 0 };
+  }
+
+  if (!judgeEnabled()) throw new JudgeDisabled(); // fail fast, before touching the site's status
+  // A site the pipeline already moved to judging goes back to captured on an API error.
+  const previousStatus = site.status === "judging" ? "captured" : site.status;
+  if (!dryRun) await upsertSite({ domain: site.domain, status: "judging" });
+
+  let judgement;
+  try {
+    judgement = await ask(request, { usage });
+  } catch (err) {
+    if (dryRun) throw err;
+    const by = answeredBy(judgeModel(), usage);
+    if (err instanceof SchemaError) {
+      await failJudgement(site, err, by);
+      return { site: await getSite(site.id), status: "failed", error: err.message, usage, cost: by.cost };
+    }
+    await deferJudgement(site, previousStatus, err, by);
+    throw err;
+  }
+
+  const by = answeredBy(judgeModel(), usage);
+  if (dryRun) {
+    const { bar, status } = verdictOf(site, judgement);
+    return { site, status, minQuality: bar, judgement, usage, cost: by.cost };
+  }
+  const status = await applyJudgement(site, judgement, by);
+  return { site: await getSite(site.id), status, judgement, usage, cost: by.cost };
 }
 
 /* ---------- Tagging ---------- */
 
+// A page's tagging calls: one per batch of at most 12 images, the page's
+// desktop fold plus up to 11 section thumbnails. Returns [{ image, sections }]
+// (the page's shot, and { id, platform, path } per section), none when the page
+// has no shot.
+export async function tagBatches(page) {
+  const pageId = page.id;
+  const desktop = await get("SELECT * FROM screens WHERE page_id = @pageId AND platform = 'desktop'", { pageId });
+  const image = desktop?.lg_path ?? (await get("SELECT lg_path FROM screens WHERE page_id = @pageId AND lg_path IS NOT NULL", { pageId }))?.lg_path;
+  if (!image) return [];
+  const sections = (await all(`
+    SELECT se.*, sc.platform FROM sections se JOIN screens sc ON sc.id = se.screen_id
+    WHERE sc.page_id = @pageId ORDER BY sc.platform, se.y, se.id
+  `, { pageId })).map((s) => ({ id: s.id, platform: s.platform, path: s.sm_path || s.img_path })).filter((s) => s.path);
+  const batches = [];
+  for (let i = 0; i < Math.max(sections.length, 1); i += MAX_IMAGES - 1) batches.push({ image, sections: sections.slice(i, i + MAX_IMAGES - 1) });
+  return batches;
+}
+
+// The tagger's request for one batch of a page.
+export function tagRequest(page, { image, sections }) {
+  // Short ids keep the model from mangling UUIDs.
+  const ids = sections.map((_, i) => `s${i + 1}`);
+  const content = [{ type: "text", text: `Page path: ${page.path}\nPage title: ${page.title || "(none)"}\n\nTop of the page at desktop width:` }, { type: "shot", path: image }];
+  for (const [i, s] of sections.entries()) {
+    content.push({ type: "text", text: `Section ${ids[i]} (${s.platform})` }, { type: "shot", path: s.path });
+  }
+  content.push({ type: "text", text: sections.length ? "Tag this page and each section." : "Tag this page. There are no section crops, so return an empty sections list." });
+  return { kind: "tags", system: TAG_SYSTEM, content, schema: TAG_SCHEMA, validate: (t) => validateTags(t, ids), effort: "low" };
+}
+
+// A batch's validated answer with the sections' real ids: { pattern, imagery,
+// types: { <section id>: type } }.
+export const batchTags = ({ sections }, tags) => ({
+  pattern: tags.pattern, imagery: tags.imagery,
+  types: Object.fromEntries(tags.sections.map(({ type }, i) => [sections[i].id, type])),
+});
+
+// One page's tags from its batches' (batchTags). The first batch saw the page
+// with its top sections; it decides the pattern and the imagery (left for the
+// imagery backfill when that answer is outside IMAGERY).
+const mergeTags = (batches) => ({ pattern: batches[0].pattern, imagery: batches[0].imagery, types: Object.assign({}, ...batches.map((b) => b.types)) });
+
+// Stores a page's tags. Returns { path, pattern, imagery, sections }.
+export async function applyPageTags(page, batches, { dryRun = false } = {}) {
+  const { pattern, imagery, types } = mergeTags(batches);
+  if (!dryRun) {
+    await tx(async () => {
+      await run("UPDATE pages SET pattern = @pattern WHERE id = @pageId", { pattern, pageId: page.id });
+      if (imagery) await setPageImagery(page.id, imagery);
+      for (const [id, type] of Object.entries(types)) await run("UPDATE sections SET type = @type WHERE id = @id", { type, id });
+    });
+  }
+  return { path: page.path, pattern, imagery, sections: types };
+}
+
+// Closes the tagging of a site: search index and the event. `kind` is
+// "home_tagged" when only the home page was tagged (the operator API), which
+// leaves the site to the pipeline's "finish" step for its subpages.
+export async function finishTags(site, pages, by, { kind = "tagged" } = {}) {
+  await reindexSite(site.id);
+  await recordEvent(site.id, kind, { pages: pages.length, sections: pages.reduce((n, p) => n + Object.keys(p.sections).length, 0), ...by });
+}
+
 // Tags every page of a site with a page pattern and every section crop (desktop
-// and mobile) with a section type. Pages are tagged one call per batch of at
-// most 12 images: the page's desktop fold plus up to 11 section thumbnails.
-// The first batch also gives the page its imagery (left for the imagery
-// backfill when that answer is outside IMAGERY).
+// and mobile) with a section type.
 // Returns { pages: [{ path, pattern, imagery, sections }], usage, cost }.
 export async function tagSite(siteOrId, { dryRun = false } = {}) {
   const site = await resolveSite(siteOrId);
@@ -312,58 +423,50 @@ export async function tagSite(siteOrId, { dryRun = false } = {}) {
   const pages = await all("SELECT * FROM pages WHERE site_id = @siteId ORDER BY path", { siteId: site.id });
 
   for (const page of pages) {
-    const pageId = page.id;
-    const desktop = await get("SELECT * FROM screens WHERE page_id = @pageId AND platform = 'desktop'", { pageId });
-    const pageImage = desktop?.lg_path ?? (await get("SELECT lg_path FROM screens WHERE page_id = @pageId AND lg_path IS NOT NULL", { pageId }))?.lg_path;
-    if (!pageImage) continue;
-    const sections = (await all(`
-      SELECT se.*, sc.platform FROM sections se JOIN screens sc ON sc.id = se.screen_id
-      WHERE sc.page_id = @pageId ORDER BY sc.platform, se.y
-    `, { pageId })).filter((s) => s.sm_path || s.img_path);
-
-    const pageBlock = await imageBlock(pageImage);
-    const batches = [];
-    for (let i = 0; i < Math.max(sections.length, 1); i += MAX_IMAGES - 1) batches.push(sections.slice(i, i + MAX_IMAGES - 1));
-
-    const patterns = [];
-    let imagery = null;
-    const types = new Map();
-    for (const batch of batches) {
-      // Short ids keep the model from mangling UUIDs.
-      const ids = batch.map((_, i) => `s${i + 1}`);
-      const content = [{ type: "text", text: `Page path: ${page.path}\nPage title: ${page.title || "(none)"}\n\nTop of the page at desktop width:` }, pageBlock];
-      for (const [i, s] of batch.entries()) {
-        content.push({ type: "text", text: `Section ${ids[i]} (${s.platform})` }, await imageBlock(s.sm_path || s.img_path));
-      }
-      content.push({ type: "text", text: batch.length ? "Tag this page and each section." : "Tag this page. There are no section crops, so return an empty sections list." });
-      const tags = await ask({ system: TAG_SYSTEM, content, schema: TAG_SCHEMA, validate: (t) => validateTags(t, ids), effort: "low", usage, model: helperModel() });
-      patterns.push(tags.pattern);
-      if (patterns.length === 1) imagery = tags.imagery;
-      for (const { id, type } of tags.sections) types.set(batch[ids.indexOf(id)].id, type);
+    const answers = [];
+    for (const batch of await tagBatches(page)) {
+      answers.push(batchTags(batch, await ask(tagRequest(page, batch), { usage, model: helperModel() })));
     }
-
-    // The first batch saw the page with its top sections; it decides the pattern.
-    const pattern = patterns[0];
-    if (!dryRun) {
-      await tx(async () => {
-        await run("UPDATE pages SET pattern = @pattern WHERE id = @pageId", { pattern, pageId });
-        if (imagery) await setPageImagery(pageId, imagery);
-        for (const [id, type] of types) await run("UPDATE sections SET type = @type WHERE id = @id", { type, id });
-      });
-    }
-    result.push({ path: page.path, pattern, imagery, sections: Object.fromEntries(types) });
+    if (answers.length) result.push(await applyPageTags(page, answers, { dryRun }));
   }
 
-  const cost = costOf(usage, helperModel());
-  if (!dryRun) await reindexSite(site.id);
-  if (!dryRun) await recordEvent(site.id, "tagged", { pages: result.length, sections: result.reduce((n, p) => n + Object.keys(p.sections).length, 0), model: modelLabel(helperModel()), usage, cost });
-  return { pages: result, usage, cost };
+  const by = answeredBy(helperModel(), usage);
+  if (!dryRun) await finishTags(site, result, by);
+  return { pages: result, usage, cost: by.cost };
 }
 
 /* ---------- Styling ---------- */
 
+// On the `s` (sites) alias: no agent holds the site through the operator API.
+const NOT_LEASED = "NOT EXISTS (SELECT 1 FROM operator_leases l WHERE l.site_id = s.id AND l.closed_at IS NULL)";
+
 // Failed style attempts after which the batch (styleNew) leaves a site alone.
 export const STYLE_MAX_ATTEMPTS = 3;
+
+// The styler's request for a site, or null when it has no home capture.
+export async function styleRequest(site) {
+  const { page, screens } = await homeScreens(site.id);
+  if (!screens.desktop && !screens.mobile) return null;
+  const content = foldBlocks(screens);
+  const task = "Tag this site's style.";
+  content.push({ type: "text", text: judgeUserText({ domain: site.domain, title: page.title, hasDesktop: !!screens.desktop, hasMobile: !!screens.mobile, task }) });
+  return { kind: "style", system: STYLE_SYSTEM, content, schema: STYLE_SCHEMA, validate: validateStyle, effort: "low" };
+}
+
+// Stores a validated style answer.
+export async function applyStyle(site, { styles }, by) {
+  await run("UPDATE sites SET style = @styles, styled_at = @now, style_attempts = 0 WHERE id = @id", { styles, now: new Date().toISOString(), id: site.id });
+  await recordEvent(site.id, "styled", { styles, ...by });
+}
+
+const countStyleAttempt = (site) => run("UPDATE sites SET style_attempts = style_attempts + 1 WHERE id = @id", { id: site.id });
+
+// A style attempt that failed: no home capture (no `err`), or no valid answer.
+export async function failStyle(site, err, by) {
+  await countStyleAttempt(site);
+  const { model, ...spent } = by;
+  await recordEvent(site.id, "style_failed", { ...(err ? { code: "schema", message: err.message, model } : { code: "no_capture" }), ...spent });
+}
 
 // Gives a site 1 or 2 styles (STYLES in lib/taxonomy.js) from its desktop and
 // mobile home folds, in a call of its own. Writes only style, styled_at and
@@ -374,50 +477,40 @@ export const STYLE_MAX_ATTEMPTS = 3;
 // errors are thrown after the SDK's retries, with nothing but an event written.
 export async function styleSite(siteOrId, { dryRun = false } = {}) {
   const site = await resolveSite(siteOrId);
-  const { page, screens } = await homeScreens(site.id);
   const usage = {};
-  const failed = async (error, detail) => {
-    const cost = costOf(usage, helperModel());
-    if (!dryRun) {
-      await run("UPDATE sites SET style_attempts = style_attempts + 1 WHERE id = @id", { id: site.id });
-      await recordEvent(site.id, "style_failed", { ...detail, usage, cost });
-    }
-    return { site, styles: null, error, usage, cost };
+  const failed = async (error, err) => {
+    const by = answeredBy(helperModel(), usage);
+    if (!dryRun) await failStyle(site, err, by);
+    return { site, styles: null, error, usage, cost: by.cost };
   };
-  if (!screens.desktop && !screens.mobile) return failed("no_capture", { code: "no_capture" });
+  const request = await styleRequest(site);
+  if (!request) return failed("no_capture");
   if (!judgeEnabled()) throw new JudgeDisabled();
 
-  let styles;
+  let answer;
   try {
-    const content = await foldBlocks(screens);
-    const task = "Tag this site's style.";
-    content.push({ type: "text", text: judgeUserText({ domain: site.domain, title: page.title, hasDesktop: !!screens.desktop, hasMobile: !!screens.mobile, task }) });
-    ({ styles } = await ask({ system: STYLE_SYSTEM, content, schema: STYLE_SCHEMA, validate: validateStyle, effort: "low", usage, model: helperModel() }));
+    answer = await ask(request, { usage, model: helperModel() });
   } catch (err) {
-    if (err instanceof SchemaError) return failed(err.message, { code: "schema", message: err.message, model: modelLabel(helperModel()) });
+    if (err instanceof SchemaError) return failed(err.message, err);
     // A request the API refuses for this site (a 400 or 413 for its images) is
     // a failed attempt too, so the batch gives up on it; credentials, rate
     // limits and outages are not the site's fault.
-    if (!dryRun && err.status >= 400 && err.status < 500 && ![401, 402, 403, 408, 429].includes(err.status)) {
-      await run("UPDATE sites SET style_attempts = style_attempts + 1 WHERE id = @id", { id: site.id });
-    }
-    if (!dryRun) await recordEvent(site.id, "style_error", { message: String(err.message).slice(0, 500), status: err.status ?? null, model: modelLabel(helperModel()), usage, cost: costOf(usage, helperModel()) });
+    if (!dryRun && err.status >= 400 && err.status < 500 && ![401, 402, 403, 408, 429].includes(err.status)) await countStyleAttempt(site);
+    if (!dryRun) await recordEvent(site.id, "style_error", { message: String(err.message).slice(0, 500), status: err.status ?? null, ...answeredBy(helperModel(), usage) });
     throw err;
   }
-  const cost = costOf(usage, helperModel());
-  if (!dryRun) {
-    await run("UPDATE sites SET style = @styles, styled_at = @now, style_attempts = 0 WHERE id = @id", { styles, now: new Date().toISOString(), id: site.id });
-    await recordEvent(site.id, "styled", { styles, model: modelLabel(helperModel()), usage, cost });
-  }
-  return { site, styles, usage, cost };
+  const by = answeredBy(helperModel(), usage);
+  if (!dryRun) await applyStyle(site, answer, by);
+  return { site, styles: answer.styles, usage, cost: by.cost };
 }
 
 // Public sites with no style yet and fewer than STYLE_MAX_ATTEMPTS failed
-// attempts, newest approval first, leaving out the ids in `skip`: [{ id, domain }].
+// attempts, newest approval first, leaving out the ids in `skip` and sites the
+// operator API's agent holds: [{ id, domain }].
 export function unstyledSites(limit, skip = []) {
   const params = { limit, skip: [...skip], maxAttempts: STYLE_MAX_ATTEMPTS };
   return all(`SELECT s.id, s.domain FROM sites s
-    WHERE s.style IS NULL AND s.style_attempts < @maxAttempts AND NOT (s.id = ANY(@skip)) AND ${publicSites(params)}
+    WHERE s.style IS NULL AND s.style_attempts < @maxAttempts AND NOT (s.id = ANY(@skip)) AND ${NOT_LEASED} AND ${publicSites(params)}
     ORDER BY s.approved_at DESC NULLS LAST, s.id LIMIT @limit`, params);
 }
 
@@ -461,6 +554,33 @@ const setPageImagery = (pageId, im) => run(`UPDATE pages SET imagery = @primary,
 const pageImagePath = async (pageId) => (await get(`SELECT lg_path FROM screens WHERE page_id = @pageId AND lg_path IS NOT NULL
   ORDER BY (platform = 'desktop') DESC LIMIT 1`, { pageId }))?.lg_path ?? null;
 
+// The imagery request for a page, or null when it has no large shot.
+export async function imageryRequest(page) {
+  const shot = await pageImagePath(page.id);
+  if (!shot) return null;
+  const content = [
+    { type: "text", text: `Page path: ${page.path}\nPage title: ${page.title || "(none)"}\n\nTop of the page:` },
+    { type: "shot", path: shot },
+    { type: "text", text: "Label this page's imagery." },
+  ];
+  return { kind: "imagery", system: IMAGERY_SYSTEM, content, schema: IMAGERY_SCHEMA, validate: (t) => ({ imagery: validateImagery(t?.imagery) }), effort: "low" };
+}
+
+// Stores a validated imagery answer.
+export async function applyImagery(page, { imagery }, by) {
+  await setPageImagery(page.id, imagery);
+  await recordEvent(page.site_id, "imagery", { page: page.path, imagery: imagery.primary, ...by });
+}
+
+const countImageryAttempt = (page) => run("UPDATE pages SET imagery_attempts = imagery_attempts + 1 WHERE id = @id", { id: page.id });
+
+// An imagery attempt that failed: no large shot (no `err`), or no valid answer.
+export async function failImagery(page, err, by) {
+  await countImageryAttempt(page);
+  const { model, ...spent } = by;
+  await recordEvent(page.site_id, "imagery_failed", { page: page.path, ...(err ? { code: "schema", message: err.message, model } : { code: "no_capture" }), ...spent });
+}
+
 // Gives one page its imagery (IMAGERY in lib/taxonomy.js: a primary value, up
 // to two secondary ones) and a one-sentence hero description from its existing
 // large shot, in one helper-model call. Writes only the page's imagery
@@ -472,53 +592,38 @@ export async function labelPageImagery(pageOrId, { dryRun = false } = {}) {
   const page = typeof pageOrId === "string" ? await get("SELECT * FROM pages WHERE id = @id", { id: pageOrId }) : pageOrId;
   if (!page) throw new Error(`no page with id ${pageOrId}`);
   const usage = {};
-  const failed = async (error, detail) => {
-    const cost = costOf(usage, helperModel());
-    if (!dryRun) {
-      await run("UPDATE pages SET imagery_attempts = imagery_attempts + 1 WHERE id = @id", { id: page.id });
-      await recordEvent(page.site_id, "imagery_failed", { page: page.path, ...detail, usage, cost });
-    }
-    return { page, imagery: null, error, usage, cost };
+  const failed = async (error, err) => {
+    const by = answeredBy(helperModel(), usage);
+    if (!dryRun) await failImagery(page, err, by);
+    return { page, imagery: null, error, usage, cost: by.cost };
   };
-  const shot = await pageImagePath(page.id);
-  if (!shot) return failed("no_capture", { code: "no_capture" });
+  const request = await imageryRequest(page);
+  if (!request) return failed("no_capture");
   if (!judgeEnabled()) throw new JudgeDisabled();
 
-  let imagery;
+  let answer;
   try {
-    const content = [
-      { type: "text", text: `Page path: ${page.path}\nPage title: ${page.title || "(none)"}\n\nTop of the page:` },
-      await imageBlock(shot),
-      { type: "text", text: "Label this page's imagery." },
-    ];
-    ({ imagery } = await ask({
-      system: IMAGERY_SYSTEM, content, schema: IMAGERY_SCHEMA, validate: (t) => ({ imagery: validateImagery(t?.imagery) }),
-      effort: "low", usage, model: helperModel(),
-    }));
+    answer = await ask(request, { usage, model: helperModel() });
   } catch (err) {
-    if (err instanceof SchemaError) return failed(err.message, { code: "schema", message: err.message, model: modelLabel(helperModel()) });
+    if (err instanceof SchemaError) return failed(err.message, err);
     // As in styleSite: a request the API refuses for this page counts as an attempt.
-    if (!dryRun && err.status >= 400 && err.status < 500 && ![401, 402, 403, 408, 429].includes(err.status)) {
-      await run("UPDATE pages SET imagery_attempts = imagery_attempts + 1 WHERE id = @id", { id: page.id });
-    }
-    if (!dryRun) await recordEvent(page.site_id, "imagery_error", { page: page.path, message: String(err.message).slice(0, 500), status: err.status ?? null, model: modelLabel(helperModel()), usage, cost: costOf(usage, helperModel()) });
+    if (!dryRun && err.status >= 400 && err.status < 500 && ![401, 402, 403, 408, 429].includes(err.status)) await countImageryAttempt(page);
+    if (!dryRun) await recordEvent(page.site_id, "imagery_error", { page: page.path, message: String(err.message).slice(0, 500), status: err.status ?? null, ...answeredBy(helperModel(), usage) });
     throw err;
   }
-  const cost = costOf(usage, helperModel());
-  if (!dryRun) {
-    await setPageImagery(page.id, imagery);
-    await recordEvent(page.site_id, "imagery", { page: page.path, imagery: imagery.primary, model: modelLabel(helperModel()), usage, cost });
-  }
-  return { page, imagery, usage, cost };
+  const by = answeredBy(helperModel(), usage);
+  if (!dryRun) await applyImagery(page, answer, by);
+  return { page, imagery: answer.imagery, usage, cost: by.cost };
 }
 
 // Pages of public sites with a large shot, no imagery yet and fewer than
 // IMAGERY_MAX_ATTEMPTS failed attempts, home pages and the newest approvals
-// first, leaving out the ids in `skip`: [{ id, site_id, path, title, domain }].
+// first, leaving out the ids in `skip` and sites the operator API's agent
+// holds: [{ id, site_id, path, title, domain }].
 export function unlabeledPages(limit, skip = []) {
   const params = { limit, skip: [...skip], maxAttempts: IMAGERY_MAX_ATTEMPTS };
   return all(`SELECT p.id, p.site_id, p.path, p.title, s.domain FROM pages p JOIN sites s ON s.id = p.site_id
-    WHERE p.imagery IS NULL AND p.imagery_attempts < @maxAttempts AND NOT (p.id = ANY(@skip)) AND ${publicSites(params)}
+    WHERE p.imagery IS NULL AND p.imagery_attempts < @maxAttempts AND NOT (p.id = ANY(@skip)) AND ${NOT_LEASED} AND ${publicSites(params)}
       AND EXISTS (SELECT 1 FROM screens sc WHERE sc.page_id = p.id AND sc.lg_path IS NOT NULL)
     ORDER BY (p.path = '/') DESC, s.approved_at DESC NULLS LAST, p.id LIMIT @limit`, params);
 }

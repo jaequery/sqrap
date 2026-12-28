@@ -176,13 +176,17 @@ export function schemaErrors(schema, value, at = "answer") {
   return [];
 }
 
-function check(text, schema, validate) {
-  let value;
+function parse(text) {
   try {
-    value = JSON.parse(text);
+    return JSON.parse(text);
   } catch (err) {
     throw new SchemaError(`answer is not JSON (${err.message})`);
   }
+}
+
+// The validated answer, or a SchemaError naming what is wrong, one problem per
+// line. Shared with the operator API (lib/operator-work.js).
+export function checkAnswer(value, schema, validate) {
   const errors = schemaErrors(schema, value);
   if (errors.length) throw new SchemaError(errors.slice(0, 12).join("\n"));
   return validate(value);
@@ -196,11 +200,24 @@ const CROP_HEIGHT = 700;
 const GAP = 16;
 const LABEL = 30;
 
+// The characters of a label ("s11") as strokes on a 10 x 16 grid. Drawn, not
+// typeset: Vercel's functions have no fonts, where text comes out as boxes.
+const GLYPHS = {
+  s: "M9 8 Q9 6 5 6 Q1 6 1 8.5 Q1 10.5 5 11 Q9 11.5 9 13.5 Q9 16 5 16 Q1 16 1 14",
+  0: "M5 0 Q9 0 9 8 Q9 16 5 16 Q1 16 1 8 Q1 0 5 0 Z", 1: "M2 3 L6 0 V16 M2 16 H9", 2: "M1 4 Q1 0 5 0 Q9 0 9 4 Q9 7 1 16 H9",
+  3: "M1 0 H9 L5 6 Q9 6 9 11 Q9 16 5 16 Q1 16 1 13", 4: "M7 16 V0 L1 11 H9.5", 5: "M9 0 H2 L1 7 Q9 5 9 11 Q9 16 5 16 Q1 16 1 13",
+  6: "M8 0 Q1 4 1 11 Q1 16 5 16 Q9 16 9 11 Q9 7 5 7 Q1 7 1 11", 7: "M1 0 H9 L4 16",
+  8: "M5 7 Q1 7 1 3.5 Q1 0 5 0 Q9 0 9 3.5 Q9 7 5 7 Q0.5 7 0.5 11.5 Q0.5 16 5 16 Q9.5 16 9.5 11.5 Q9.5 7 5 7", 9: "M2 16 Q9 12 9 5 Q9 0 5 0 Q1 0 1 5 Q1 9 5 9 Q9 9 9 5",
+};
+const labelImage = (label) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="60" height="${LABEL}"><g fill="none" stroke="#c00" stroke-width="3" stroke-linejoin="round">${
+  [...label].map((c, i) => `<path transform="translate(${2 + i * 15} 6)" d="${GLYPHS[c]}"/>`).join("")}</g></svg>`);
+
 // Section crops are small and come up to 11 to a call, and an agent opens each
 // file in a step of its own. So they are laid out in rows on as few sheets as
 // fit, each under its id ("s3"), in reading order.
-// `crops` is [{ label, data }]; returns [{ labels, data }].
-async function sheets(crops) {
+// `crops` is [{ label, data }]; returns [{ labels, data }]. The crops of one
+// sheet laid out again on their own give the same sheet.
+export async function sheets(crops) {
   const pages = [];
   let page = null;
   let x, y, rowHeight;
@@ -217,7 +234,7 @@ async function sheets(crops) {
       y = GAP;
       rowHeight = 0;
     }
-    const caption = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="60" height="${LABEL}"><text x="0" y="22" font-family="sans-serif" font-size="22" font-weight="bold" fill="#c00">${label}</text></svg>`);
+    const caption = labelImage(label);
     page.parts.push({ input: caption, left: x, top: y }, { input, left: x, top: y + LABEL });
     page.labels.push(label);
     rowHeight = Math.max(rowHeight, LABEL + info.height);
@@ -231,36 +248,48 @@ async function sheets(crops) {
   })));
 }
 
-// The SDK's content array as the request's parts ({ text } and { image: file }),
-// with the images written to `dir`. "Section <id> (<platform>)" and the image
-// after it (tagSite) become a line and a place on a sheet.
-async function writeParts(content, dir) {
+// A content array as an agent's request parts: { text } and { image }, where
+// `read(block)` gives an image block's JPEG and `save(data, blocks)` stores one
+// image, made from one block or from a sheet's ({ label, block }), and returns
+// its reference. "Section <id> (<platform>)" and the image after it (tagSite)
+// become a line and a place on a sheet.
+export async function agentParts(content, { read, save }) {
+  const isImage = (block) => block && block.type !== "text";
+  const data = new Map(await Promise.all(content.filter(isImage).map(async (block) => [block, await read(block)])));
   const parts = [];
   const crops = [];
-  let images = 0;
-  const save = async (data) => {
-    const file = path.join(dir, `image-${++images}.jpg`);
-    await writeFile(file, data);
-    return file;
-  };
   const flush = async () => {
-    for (const sheet of await sheets(crops.splice(0))) {
-      parts.push({ text: `Sheet with ${sheet.labels.join(", ")}, left to right, top to bottom, each crop under its id:` }, { image: await save(sheet.data) });
+    const waiting = crops.splice(0);
+    for (const sheet of await sheets(waiting)) {
+      const image = await save(sheet.data, waiting.filter((c) => sheet.labels.includes(c.label)).map(({ label, block }) => ({ label, block })));
+      parts.push({ text: `Sheet with ${sheet.labels.join(", ")}, left to right, top to bottom, each crop under its id:` }, { image });
     }
   };
   for (const [i, block] of content.entries()) {
-    if (block.type === "image") {
-      const data = Buffer.from(block.source.data, "base64");
+    if (isImage(block)) {
       const label = /^Section (s\d+) \(/.exec(content[i - 1]?.text ?? "")?.[1];
-      if (label) crops.push({ label, data });
-      else parts.push({ image: await save(data) });
-    } else if (block.type === "text") {
-      if (!content[i + 1] || content[i + 1].type !== "image") await flush();
+      if (label) crops.push({ label, block, data: data.get(block) });
+      else parts.push({ image: await save(data.get(block), [{ label: null, block }]) });
+    } else {
+      if (!isImage(content[i + 1])) await flush();
       parts.push({ text: block.text });
     }
   }
   await flush();
   return parts;
+}
+
+// The parts of the SDK's content array, with the images written to `dir`.
+function writeParts(content, dir) {
+  let images = 0;
+  return agentParts(content, {
+    read: (block) => Buffer.from(block.source.data, "base64"),
+    save: async (data) => {
+      const file = path.join(dir, `image-${++images}.jpg`);
+      await writeFile(file, data);
+      return file;
+    },
+  });
 }
 
 /* ---------- One structured call ---------- */
@@ -304,7 +333,7 @@ export async function askAgent({ kind, system, content, schema, validate }) {
       await rm(answerFile, { force: true });
       const verdict = (v) => writeJson(inMailbox("verdicts", `${path.basename(String(answer.nonce))}.json`), v);
       try {
-        const value = check(answer.text, schema, validate);
+        const value = checkAnswer(parse(answer.text), schema, validate);
         // Off the open list before the agent hears about it and asks for the next one.
         await rm(dir, { recursive: true, force: true });
         await verdict({ ok: true });

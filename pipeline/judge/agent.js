@@ -1,5 +1,5 @@
-// The agent judge backend (SQRAP_JUDGE_BACKEND=agent, always on in
-// `npm run pipeline:cloud`): the agent that started the run answers every
+// The agent judge backend (SQRAP_JUDGE_BACKEND=agent, `--judge agent` on
+// `npm run pipeline` and `npm run judge`): the agent that started the run answers every
 // structured call itself, in its own session. No key, no nested `claude`, and
 // nothing here reads or needs the agent's credentials.
 //
@@ -89,9 +89,6 @@ let finished = false;
 let closedWhy = null; // set once calls are given up
 let requests = 0;
 
-// Calls handed to the agent so far in this process (retries not counted).
-export const agentRequests = () => requests;
-
 // Synchronous, so it also runs from an exit handler.
 function saveRun(fields) {
   const tmp = inMailbox(`run.json.${process.pid}.tmp`);
@@ -128,17 +125,8 @@ export function openMailbox() {
   });
 }
 
-// No further calls in this run: `next` stops waiting. The process may still
-// have work of its own (embeddings).
-export function noMoreRequests() {
-  if (owned && !finished) saveRun({ state: "finishing" });
-}
-
-// Whether the agent is gone or the run was told to stop.
-export const agentIsGone = () => closedWhy != null;
-
 // The last word of the run, shown by `next`; open calls are given up at once.
-export function finishMailbox(summary) {
+function finishMailbox(summary) {
   if (!owned) return;
   finished = true;
   closedWhy ??= "the run is over";
@@ -147,7 +135,7 @@ export function finishMailbox(summary) {
 }
 
 // Gives up every open and later call, so their sites are released right away.
-export function abandonRequests(why) {
+function abandonRequests(why) {
   closedWhy ??= why;
 }
 

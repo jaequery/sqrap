@@ -39,7 +39,7 @@ const GATEWAY_URL = "https://ai-gateway.vercel.sh";
 // calls through the local `claude` CLI instead (./claude-code.js): the
 // owner's subscription, recorded as model "claude-code" at cost 0.
 //
-// SQRAP_JUDGE_BACKEND=agent (always on in `npm run pipeline:cloud`) hands them
+// SQRAP_JUDGE_BACKEND=agent (`--judge agent` on the same commands) hands them
 // to the agent that started the run, through a file mailbox (./agent.js):
 // recorded as model "fredrin-agent" at cost 0.
 export const JUDGE_BACKENDS = ["api", "claude-code", "agent"];

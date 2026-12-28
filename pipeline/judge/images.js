@@ -7,7 +7,8 @@ import { readShot } from "../../lib/shots.js";
 const MAX_EDGE = 1568;
 
 export async function judgeImage(relPath) {
-  const shot = await readShot(relPath);
+  // A store that does not answer is not the site's fault, unlike a missing shot.
+  const shot = await readShot(relPath).catch((err) => { throw Object.assign(err, { code: "shot_unavailable" }); });
   if (!shot) throw new Error(`missing shot ${relPath}`);
   return sharp(shot)
     .resize(MAX_EDGE, MAX_EDGE, { fit: "inside", withoutEnlargement: true })

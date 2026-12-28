@@ -934,6 +934,8 @@ site waits, public sites with no style and pages with no imagery. An approved
 site stays hidden until its style and tags are in, then goes live with its home
 page. It is recorded as `home_tagged`, not `tagged`, so the "finish" step of
 `pipeline:local` or `pipeline:cloud` still captures and tags its subpages.
+If a run ends between the approval and the tags, the site goes live without
+them, as in the pipeline, and the next run picks it up first.
 Nothing here discovers, captures or embeds.
 
 `--limit` (default 60) counts requests: once reached no new site is begun; the

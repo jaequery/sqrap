@@ -96,7 +96,7 @@ either; their `--chip` fill is the edge. Other borders are 1px hairlines
 (`--line` / `--line-2`). The only shadows are:
 
 - the active segment: `0 1px 3px rgba(0,0,0,.1)`
-- popovers: `--shadow-pop` = `0 12px 32px rgba(0,0,0,.1), 0 2px 6px rgba(0,0,0,.05)`
+- popovers and the film hero's play button: `--shadow-pop` = `0 12px 32px rgba(0,0,0,.1), 0 2px 6px rgba(0,0,0,.05)`
 
 ## 5. Iconography
 
@@ -116,7 +116,8 @@ Chevrons and clear buttons are 14px in `--mute`.
 - **Right** (`.topbar-end`): the search field, then an "About" text link
   (`.top-link`) that opens the About dialog, then a "Liked" `.top-link` to
   `#/liked` and a "Boards" one to `#/boards` (`--ink` while that view is open,
-  `aria-current="page"`).
+  `aria-current="page"`). At ≤640px Liked and Boards leave the bar so it fits;
+  the account menu has both.
 - Signed out, a "Sign in" `.top-link` follows Boards. Signed in, a 32px round
   avatar (`.avatar`, the initial on `--chip`, `--surface-2` on hover or while
   open) opens the account menu: a `.menu` right-aligned under it with the email
@@ -145,6 +146,20 @@ A `--chip` track with 4px padding and `--r-pill`. Segments are 30px tall
 buttons with 14px side padding and `--mute` labels. The active segment
 (`aria-pressed="true"`) is `--bg` white with `--ink` text and
 `0 1px 3px rgba(0,0,0,.1)`.
+
+### Film hero (`.film-hero`)
+On the unfiltered home view only (`#/apps` with no search or filter), the
+Sqrap film sits above the agent note as one `<button>` around its poster.
+- **Frame**: centred, at most 960px wide, 16:9, `--r-card`, a 1px `--line`
+  hairline (`--line-2` on hover), 32px under the top of the content. At ≤640px
+  it takes the full content width with `--r-lg` and 20px above.
+- **Play button** (`.film-play`): a 72px circle in the centre (56px at ≤640px),
+  `--bg` fill (`--surface` on hover), a solid `--ink` triangle, `--shadow-pop`.
+- **Length** (`.film-time`): a `0:43` pill 14px from the bottom right corner,
+  `--scrim` fill, `--bg` text at 12.5px, tabular numerals.
+- The poster has fixed dimensions and WebP sizes in `public/film/`. There is no
+  `<video>` on the page until the button is pressed; the film then opens in the
+  lightbox. Never put text over the poster beyond the length.
 
 ### Agent note (`.agent-note`)
 On the browse views only, one centred 14.5px `--mute` line above the sentence
@@ -291,6 +306,11 @@ a "Save" `.chip` (`.lb-like`, the heart `--accent` once saved), a "Board" `.chip
 `.chip` link, both on `--chip-dark` with white text, and a round 40px close button.
 The round prev / next buttons share the `--chip-dark` fill (`--chip-dark-2` on
 hover). The shot sits in a white `--r-lg` frame and scrolls inside it.
+
+**Film** (`.lb-film`): the home page film uses the same scrim, bar and close
+button, with no prev / next. The player keeps its native controls, fills the
+stage at 16:9 up to 1280px wide on `--ink` with `--r-lg`, and starts with sound.
+Closing stops and removes it, and focus returns to the film hero.
 
 ### Dialogs (About, Request removal, Sign in, API keys)
 `--r-card` (24px), a `--line` hairline, `--shadow-pop`, 32px padding (24px on

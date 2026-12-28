@@ -31,6 +31,10 @@ const nextConfig = {
       "./node_modules/@huggingface/transformers/.cache/**/*",
     ],
   },
+  // The home page film never changes under its name: a new cut gets new file names.
+  async headers() {
+    return [{ source: "/film/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }];
+  },
   // The cron pipeline launches Chromium: Playwright reads files the tracer
   // misses (browsers.json), and @sparticuz/chromium unpacks its bin/ at runtime.
   // onnxruntime-node's binding (SigLIP, lib/siglip.js) loads libonnxruntime.so

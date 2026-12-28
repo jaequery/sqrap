@@ -263,6 +263,26 @@ a.chip-outline:hover, button.chip-outline:hover { background: var(--surface); }
   font-size: 15px; font-weight: 400; line-height: 1.4; letter-spacing: var(--track); text-align: left;
 }
 .sentence-sub { margin: 14px 0 0; color: var(--mute); font-size: 17px; }
+/* The film at the top of the home page (app/page.jsx): a poster that opens the
+   film in the lightbox. */
+.film-hero {
+  position: relative; display: block; width: 100%; max-width: 960px; aspect-ratio: 16 / 9; margin: 32px auto 0; padding: 0;
+  overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--chip); cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+.film-hero[hidden] { display: none; }
+.film-hero:hover { border-color: var(--line-2); }
+.film-hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.film-play {
+  position: absolute; inset: 0; margin: auto; width: 72px; height: 72px; display: grid; place-items: center;
+  border-radius: var(--r-pill); background: var(--bg); color: var(--ink); box-shadow: var(--shadow-pop); transition: background 0.2s ease;
+}
+.film-hero:hover .film-play { background: var(--surface); }
+.film-play svg { width: 24px; height: 24px; fill: currentColor; }
+.film-time {
+  position: absolute; right: 14px; bottom: 14px; padding: 3px 10px; border-radius: var(--r-pill);
+  background: var(--scrim); color: var(--bg); font-size: 12.5px; font-variant-numeric: tabular-nums;
+}
 /* The claim above the browse sentence (app/page.jsx): a caption line that takes
    the top of the sentence's space instead of adding to it. */
 .agent-note { max-width: 1100px; margin: 24px auto 0; text-align: center; color: var(--mute); font-size: 14.5px; }
@@ -486,6 +506,9 @@ ul.site-facts { margin-bottom: 0; padding: 0; list-style: none; }
 .lb-shot.desktop .lb-scroll { width: min(100%, 1100px); }
 .lb-shot.mobile .lb-scroll { width: min(100%, 420px); }
 .lb-scroll img { display: block; width: 100%; height: auto; }
+/* The film fills the stage at 16:9, with no prev / next columns. */
+.lb-stage.is-film { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.lb-film { display: block; width: min(100%, 1280px, calc((100vh - 110px) * 16 / 9)); height: auto; aspect-ratio: 16 / 9; border-radius: var(--r-lg); background: var(--ink); }
 
 /* ---------- Dialog ---------- */
 dialog {
@@ -665,6 +688,8 @@ dialog p code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--
   :root { --gutter: 16px; }
   .topbar { padding: 16px var(--gutter); }
   .topbar-end { gap: 20px; }
+  /* No room beside Sign in: the bar would widen the page. The account menu has both. */
+  #liked-link, #boards-link { display: none; }
   .search-toggle {
     display: grid; place-items: center; width: 40px; height: 40px; margin-right: -8px;
     border: 0; border-radius: var(--r-pill); background: none; color: var(--ink); cursor: pointer;
@@ -689,6 +714,9 @@ dialog p code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--
   .lb-status { right: 12px; }
   dialog { padding: 24px; }
   .toolbar.is-sentence { padding-top: 36px; }
+  .film-hero { margin-top: 20px; border-radius: var(--r-lg); }
+  .film-play { width: 56px; height: 56px; }
+  .film-play svg { width: 20px; height: 20px; }
   .agent-note { margin-top: 16px; }
   .agent-note:not([hidden]) + .toolbar.is-sentence { padding-top: 20px; }
   .sentence { font-size: 30px; }

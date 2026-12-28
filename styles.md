@@ -284,12 +284,18 @@ Site, page and section cards share one shape: a **frame** and a **caption**.
 - **Back link** (`.back`): "← All sites", 14.5px `--mute` text, top-left under
   the top bar.
 - **Header** (`.site-head`), centred: the site name as display type (48px/500,
-  `--track-display`), the tagline in `--mute` (17px) below it, then a wrapping row
-  of fact chips (`.site-facts`, `.chip` in `--ink-2`): the industry with its
-  emoji, the country with its flag, and "N pages". It ends in an outlined
-  "Save" chip with a heart (`.like-chip`, "Saved" with an `--accent` heart once saved) and an outlined
-  "Visit domain.com ↗" chip (`.chip-outline`: no fill, a `--line-2` border)
-  linking to the source. No logo tile, ours or the site's.
+  `--track-display`), the tagline in `--mute` (17px) below it, then two centred
+  rows. No logo tile, ours or the site's.
+  - **Actions** (`.site-actions`), 24px below, 8px apart: "Visit domain.com ↗"
+    (`.visit-btn`), the primary action, a 44px full pill in `--ink` with `--bg`
+    text (16px/500, 22px side padding), `--ink-2` on hover, linking to the source;
+    then Save (heart, `--accent` once saved) and Board as 44px round icon-only
+    buttons (`.round-btn`: no fill, a `--line-2` border, a 20px icon, `--surface`
+    on hover) with a `title` tooltip. On phones the row wraps and a long domain
+    ends in an ellipsis.
+  - **Facts** (`.site-facts`), 20px below: a wrapping row of `.chip` in `--ink-2`:
+    the industry with its emoji, the styles, the country with its flag, and
+    "N pages".
 - **Controls** (`.site-controls`), centred: a `.seg` platform switch
   (Desktop | Mobile, only the platforms the site has), then a wrapping row of
   `.chip` buttons for the page patterns present on that platform, led by "All

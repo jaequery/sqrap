@@ -390,11 +390,27 @@ a.accel-badge:hover { background: var(--surface); }
 .back { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font-size: 14.5px; border: 0; background: none; cursor: pointer; padding: 0; }
 .back:hover { color: var(--ink); }
 .back svg.i { width: 16px; height: 16px; }
-/* Centered: display-type name, muted tagline, then the fact chips. */
+/* Centered: display-type name, muted tagline, the action row, then the fact chips. */
 .site-head { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 900px; margin: 40px auto 0; }
 .site-head h1 { margin: 0; font-size: 48px; font-weight: 500; letter-spacing: var(--track-display); line-height: 1.1; overflow-wrap: anywhere; }
 .site-head .tagline { margin: 12px 0 0; color: var(--mute); font-size: 17px; max-width: 640px; }
+/* Visit is the primary action; Save and Board are round icon buttons beside it.
+   A long domain takes the full row and ends in an ellipsis. */
+.site-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; margin-top: 24px; }
+.visit-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%;
+  height: 44px; padding: 0 22px; border-radius: var(--r-pill);
+  background: var(--ink); color: var(--bg); font-size: 16px; font-weight: 500; white-space: nowrap;
+}
+.visit-btn:hover { background: var(--ink-2); }
+.visit-btn span { overflow: hidden; text-overflow: ellipsis; }
+.round-btn {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0;
+  border: 1px solid var(--line-2); border-radius: var(--r-pill); background: none; color: var(--ink); cursor: pointer;
+}
+.round-btn:hover { background: var(--surface); }
 .site-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 24px; }
+.site-actions + .site-facts { margin-top: 20px; }
 .site-facts .chip { color: var(--ink-2); }
 .site-facts .chip-outline { color: var(--ink); }
 .site-head .skel-line { width: 240px; height: 52px; border-radius: var(--r-md); background: var(--chip); }

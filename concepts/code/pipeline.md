@@ -1,7 +1,7 @@
 ---
 type: code
 title: Capture pipeline and judge
-description: How sites are discovered, captured, judged by Claude and embedded, on the owner's machine (pipeline:local, Claude Code judge) or Fredrin Cloud (pipeline:cloud, the agent is the judge); the Vercel crons are off.
+description: How sites are discovered, captured, judged by Claude and embedded, on the owner's machine (pipeline:local, Claude Code judge) or Fredrin Cloud (agent:score, the agent is the judge, through the operator API); the Vercel crons are off.
 resource:
   - pipeline/run.js
   - pipeline/capture.js
@@ -12,6 +12,8 @@ resource:
   - scripts/pipeline-local.js
   - scripts/pipeline-cloud.js
   - scripts/agent-judge.js
+  - scripts/agent-score.js
+  - lib/operator-work.js
   - pipeline/embed.js
   - pipeline/embed-sites.js
   - app/api/cron/pipeline/route.js
@@ -33,9 +35,17 @@ resource:
   `scripts/agent-judge.js`, checked in the pipeline process (`schemaErrors`, then
   the validator), label `fredrin-agent`, cost 0. `AgentGone` stops the AI work;
   `touchClaim` keeps slow claims from going stale.
+- Each step is a request half and an apply half (`judgeRequest` /
+  `applyJudgement`, `styleRequest` / `applyStyle`, `tagBatches` + `tagRequest` /
+  `applyPageTags`, `imageryRequest` / `applyImagery`), so the operator API
+  (`claimWork`, `answerWork` in `lib/operator-work.js`) can run them in two
+  requests. Leases in `operator_leases` say who holds a site
+  (`releaseExpiredLeases`); its `home_tagged` event leaves the site to the
+  "finish" claim, which looks for `tagged`.
 - `pipeline/embed.js` makes SigLIP image vectors; `pipeline/embed-sites.js`
   makes one local BGE small text vector per public site (`embedSitesNew`).
 - Production: `npm run pipeline:local` (`scripts/pipeline-local.js`) from a
-  Fredrin Automation on the owner's machine, or `npm run pipeline:cloud` on
-  Fredrin Cloud, both through `runPass`; cloud captures new sites only when few
-  wait. The Vercel cron routes answer 410 unless `SQRAP_CRON_PIPELINE=1`.
+  Fredrin Automation on the owner's machine. On Fredrin Cloud,
+  `npm run agent:score` scores what is captured with only `SQRAP_INGEST_TOKEN`;
+  `npm run pipeline:cloud` is the whole pass (`runPass`) and needs the database
+  and Blob keys. The Vercel cron routes answer 410 unless `SQRAP_CRON_PIPELINE=1`.

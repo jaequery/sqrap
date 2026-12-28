@@ -1,9 +1,10 @@
-// The production pipeline on Fredrin Cloud (a Fredrin Automation runs it on an
-// interval): the same bounded pass as `npm run pipeline:local`
-// (pipeline/pass.js), with the judge's calls answered by the agent that started
-// it (SQRAP_JUDGE_BACKEND=agent, pipeline/judge/agent.js). Run it in the
-// background and answer with `npm run agent:judge`; README "Run it on Fredrin
-// Cloud" has the whole procedure and the automation's prompt.
+// The whole production pass with the agent that started it as the judge: the
+// same as `npm run pipeline:local` (pipeline/pass.js), its calls answered through
+// a file mailbox (SQRAP_JUDGE_BACKEND=agent, pipeline/judge/agent.js). Run it in
+// the background and answer with `npm run agent:judge`. It needs the production
+// database and Blob keys, so the Fredrin Cloud automation does not use it: that
+// one scores through the operator API (scripts/agent-score.js, README "Run it on
+// Fredrin Cloud").
 //
 // Usage: npm run pipeline:cloud -- [--limit 8] [--max-calls 60] [--concurrency 2]
 //        [--subpages 3] [--no-discover] [--no-embed] [--allow-local-shots]

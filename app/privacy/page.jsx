@@ -1,3 +1,5 @@
+import Mark from "../Mark";
+
 export const metadata = {
   title: "Privacy policy — Sqrap",
   description: "What Sqrap stores about you (your email, saved designs, API keys), what Google sign-in shares, and how to delete your account. We never sell your data or use it for ads or training.",
@@ -11,10 +13,7 @@ export default function Privacy() {
     <>
       <header className="topbar">
         <a className="brand" href="/#/apps" aria-label="Sqrap home">
-          <svg viewBox="0 0 46 46" aria-hidden="true">
-            <circle cx="23" cy="23" r="20.5" fill="none" stroke="currentColor" strokeWidth="4" />
-            <path d="M28.5 16.5c-1.2-1.6-3.2-2.5-5.5-2.5-3.1 0-5.5 1.9-5.5 4.4 0 5.6 11.5 3.5 11.5 9.3 0 2.6-2.6 4.8-6 4.8-2.5 0-4.6-1-5.8-2.8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Mark />
           <span className="wordmark" aria-hidden="true">Sqrap</span>
         </a>
       </header>

@@ -108,9 +108,11 @@ Chevrons and clear buttons are 14px in `--mute`.
 ## 6. Components
 
 ### Top bar (`.topbar`)
-- **Left**: the brand link (`.brand`, to `#/apps`): Sqrap's 32px circle-"s"
-  mark (stroked in `currentColor`, `--ink`) next to the **"Sqrap" wordmark**
-  (`.wordmark`). The wordmark is plain type, with no outline or pill around it.
+- **Left**: the brand link (`.brand`, to `#/apps`): Sqrap's 32px "Saved page"
+  mark (`app/Mark.jsx`: a solid rounded page with a bookmark ribbon cut out of
+  it, filled in `currentColor`, `--ink`, never the accent) next to the
+  **"Sqrap" wordmark** (`.wordmark`). The wordmark is plain type, with no
+  outline or pill around it.
 - **Right** (`.topbar-end`): the search field, then an "About" text link
   (`.top-link`) that opens the About dialog, then a "Liked" `.top-link` to
   `#/liked` and a "Boards" one to `#/boards` (`--ink` while that view is open,

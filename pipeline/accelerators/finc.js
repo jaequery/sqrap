@@ -1,8 +1,9 @@
-// Founders, Inc. (f.inc). Its portfolio is a Framer site whose sitemap lists
-// one /portfolio/<slug>/ page per company; each page has COMPANY WEBSITE,
-// FOUNDED (the company's founding year) and INDUSTRY fields. f.inc publishes no
-// cohorts, so `batch` and `year` are null for every company. robots.txt
-// welcomes crawlers to the portfolio.
+// Founders, Inc. (f.inc). Its sitemap lists one /portfolio/<slug> page per
+// company; each page has a JSON-LD Organization with the company's name,
+// one-line description and links (`sameAs`: its website, and sometimes X or
+// LinkedIn profiles). The pages name no industry. f.inc publishes no cohorts,
+// so `batch` and `year` are null for every company. robots.txt welcomes
+// crawlers to the portfolio.
 import * as cheerio from "cheerio";
 import { fetchHtml } from "../discover/http.js";
 import { siteUrl, withDetails } from "./util.js";
@@ -22,23 +23,39 @@ export async function roster() {
   return [...new Set(refs)].map((companyUrl) => ({ name: null, batch: null, year: null, companyUrl }));
 }
 
-// The value block after a field's label (an <h3> such as "COMPANY WEBSITE").
-function field($, label) {
-  const h3 = $("h3").filter((_, el) => $(el).text().trim().toUpperCase() === label).first();
-  return h3.length ? h3.parent().parent() : null;
+// Hosts (and their subdomains) of the profiles that `sameAs` lists next to the website.
+const PROFILE_HOSTS = [
+  "x.com", "twitter.com", "linkedin.com", "instagram.com", "facebook.com", "threads.net", "threads.com",
+  "bsky.app", "youtube.com", "tiktok.com", "github.com", "discord.gg", "discord.com", "t.me", "crunchbase.com",
+];
+const isProfile = (url) => {
+  const { hostname } = new URL(url);
+  return PROFILE_HOSTS.some((h) => hostname === h || hostname.endsWith(`.${h}`));
+};
+
+// The page's JSON-LD Organization, or null.
+function organization($) {
+  for (const el of $("script[type='application/ld+json']").get()) {
+    try {
+      const org = [JSON.parse($(el).text())].flat().find((d) => d?.["@type"] === "Organization");
+      if (org) return org;
+    } catch {
+      // not valid JSON: try the next block
+    }
+  }
+  return null;
 }
 
+const text = (value) => (typeof value === "string" ? value.trim() : "");
+
 export async function details(row) {
-  const $ = cheerio.load(await fetchHtml(row.companyUrl));
-  const site = field($, "COMPANY WEBSITE");
-  const industry = field($, "INDUSTRY");
-  const oneLiner = $("h1").first().parent().next().text().trim();
+  const org = organization(cheerio.load(await fetchHtml(row.companyUrl)));
+  const links = [org?.sameAs ?? []].flat().map(siteUrl).filter(Boolean);
   return {
     ...row,
-    name: $("h1").first().text().trim() || row.name,
-    website: siteUrl(site?.find("a[href^='http']").first().attr("href") ?? site?.find("p").last().text()),
-    oneLiner: oneLiner || undefined,
-    industryHint: industry ? industry.find("p").map((_, p) => $(p).text().trim()).get().filter(Boolean) : undefined,
+    name: text(org?.name) || row.name,
+    website: links.find((url) => !isProfile(url)) ?? null,
+    oneLiner: text(org?.description) || undefined,
   };
 }
 

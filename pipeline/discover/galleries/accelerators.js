@@ -4,9 +4,11 @@
 // company's page on the accelerator's site as sourceRef. A program that
 // publishes no cohort years (Founders Inc) yields its whole portfolio, as long
 // as it stays under MAX_UNDATED companies. Companies whose page is already some
-// site's sourceRef are skipped before their page is fetched.
+// site's sourceRef are skipped before their page is fetched. When the pages it
+// reads all lack a website the listing throws (websiteGuard).
 import { knownSourceRefs } from "../../store.js";
 import { PROGRAMS } from "../../accelerators/index.js";
+import { websiteGuard } from "../../accelerators/util.js";
 import { industryFromTags } from "../industry.js";
 
 export const COHORT_YEARS = Object.freeze([2025, 2026]);
@@ -22,6 +24,7 @@ function adapter(program) {
         console.warn(`[${program.name}] ${rows.length} companies and no cohort years; skipping it (over ${MAX_UNDATED})`);
         return;
       }
+      const checkWebsite = websiteGuard(program.name);
       let yielded = 0;
       for (let i = 0; i < rows.length && yielded < limit; i += BATCH) {
         const batch = rows.slice(i, i + BATCH);
@@ -29,7 +32,11 @@ function adapter(program) {
         for (const row of batch) {
           if (yielded >= limit) return;
           if (known.has(row.companyUrl)) continue;
-          const full = row.website ? row : await program.details(row);
+          let full = row;
+          if (!row.website) {
+            full = await program.details(row);
+            checkWebsite(full.website);
+          }
           if (!full.website) continue;
           yielded++;
           yield { url: full.website, name: full.name || null, industryHint: industryFromTags(full.industryHint ?? []), sourceRef: full.companyUrl };

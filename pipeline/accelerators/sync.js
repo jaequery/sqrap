@@ -10,11 +10,15 @@
 // program, so what they find is cached in accelerator_companies. A run stops
 // at its signal and the next one resumes; until every company of a program
 // has been read once, its matches are added but none are cleared. Cached
-// websites are re-read after REFRESH_MS, oldest first, when time is left.
+// websites are re-read after REFRESH_MS, oldest first, when time is left; pages
+// that had none (or failed) after RETRY_MS, so companies missed while a
+// program's page format had changed come back soon after its fetcher is fixed.
 import { acceleratorCompanies, normalizeDomain, saveAcceleratorCompanies, setAcceleratorMatches, setYcMatches, tx } from "../../lib/db.js";
 import { SYNC_PROGRAMS } from "./index.js";
+import { websiteGuard } from "./util.js";
 
 const REFRESH_MS = 30 * 24 * 60 * 60 * 1000;
+const RETRY_MS = 7 * 24 * 60 * 60 * 1000;
 // Cache writes go out in batches of this many company pages.
 const SAVE_EVERY = 20;
 
@@ -51,7 +55,9 @@ const within = (promise, signal) => (signal ? Promise.race([promise, aborted(sig
 
 // Fills `website` on the roster rows of a websiteOnDetails program from the
 // cache, then reads the missing ones (and stale ones, oldest first) until
-// `signal` aborts. Returns how many rows still have never been read.
+// `signal` aborts. Returns how many rows still have never been read. Throws,
+// before caching them, when the pages it reads all lack a website; pages
+// already known to have none do not count.
 async function resolveWebsites(program, rows, { signal, log }) {
   const cache = await acceleratorCompanies(program.name);
   const now = Date.now();
@@ -62,10 +68,12 @@ async function resolveWebsites(program, rows, { signal, log }) {
     const hit = cache.get(row.companyUrl);
     if (!hit) { missing.push(row); continue; }
     row.website = hit.website;
-    if (now - Date.parse(hit.checkedAt) > REFRESH_MS) stale.push([Date.parse(hit.checkedAt), row]);
+    if (now - Date.parse(hit.checkedAt) > (hit.website ? REFRESH_MS : RETRY_MS)) stale.push([Date.parse(hit.checkedAt), row]);
   }
   stale.sort((a, b) => a[0] - b[0]);
   const queue = [...missing, ...stale.map(([, row]) => row)];
+  const knownWithout = new Set(stale.filter(([, row]) => !row.website).map(([, row]) => row));
+  const checkWebsite = websiteGuard(program.name);
   const done = new Set();
   let batch = [];
   const flush = async () => {
@@ -75,14 +83,17 @@ async function resolveWebsites(program, rows, { signal, log }) {
   for (const row of queue) {
     if (signal?.aborted) break;
     let full;
+    let failed = false;
     try {
       full = await within(program.details({ ...row }), signal);
     } catch (err) {
       if (signal?.aborted) break;
-      // A page that fails is retried after REFRESH_MS, not on every run.
+      // A page that fails is retried after RETRY_MS, not on every run.
       log(`[${program.name}] ${row.companyUrl}: ${err.message}`);
       full = row;
+      failed = true;
     }
+    if (!failed && (full.website || !knownWithout.has(row))) checkWebsite(full.website);
     row.website = full.website ?? null;
     done.add(row);
     batch.push({ companyUrl: row.companyUrl, website: row.website });

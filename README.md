@@ -541,7 +541,7 @@ page on the accelerator's site is its `sourceRef`, so later runs skip it.
 | Adapter | Program | Source |
 |---|---|---|
 | `techstars` | Techstars | the portfolio page's Typesense search (search-only key from `/api/search/config/companies`); cohort year is `first_session_year`, batch the program name |
-| `finc` | Founders Inc | `/portfolio/<slug>/` pages from f.inc's sitemap; f.inc publishes no cohorts, so the whole portfolio (about 205 companies) is read, and skipped if it ever passes 400 |
+| `finc` | Founders Inc | `/portfolio/<slug>` pages from f.inc's sitemap; the website is the first link in the page's JSON-LD `Organization.sameAs` that is not a social profile; f.inc publishes no cohorts, so the whole portfolio (about 200 companies) is read, and skipped if it ever passes 400 |
 | `speedrun` | a16z speedrun | `/companies?cohort=SRxxx` and each `/companies/<slug>` page for the website; years from a16z's own posts (SR004–SR005 2025, SR006–SR007 2026) and, for new cohorts, speedrun's FAQ |
 
 ```sh
@@ -1216,7 +1216,7 @@ Sqrap's own outlined `.badge`, never a program's logo, wordmark or color.
 |---|---|---|
 | `yc` Y Combinator | the yc-oss mirror of YC's directory (`https://yc-oss.github.io/api/companies/all.json`) | `YC W26`: season letter and two-digit year, Winter `W`, Spring `X`, Summer `S`, Fall `F` ("Spring 2025" is `X25`); a company with an unknown batch format gets no badge |
 | `techstars` Techstars | the portfolio's Typesense search | `Techstars 2025`, the cohort year (`first_session_year`): the program names ("Techstars Seattle Accelerator") are too long for a badge; `Techstars` without a year |
-| `finc` Founders Inc | f.inc's `/portfolio/<slug>/` pages | `F.inc` (f.inc publishes no cohorts) |
+| `finc` Founders Inc | f.inc's `/portfolio/<slug>` pages | `F.inc` (f.inc publishes no cohorts) |
 | `speedrun` a16z speedrun | speedrun.a16z.com's `/companies?cohort=` lists and company pages | `Speedrun SR007` |
 
 Browse filters to one program with the "+ accelerator" chip (`accel=<id>` in
@@ -1238,7 +1238,10 @@ program whose fetch fails or lists no companies is skipped and keeps its rows.
 
 Founders Inc and speedrun list websites only on per-company pages (one request a
 second, minutes per program), so the sync caches each page's website in
-`accelerator_companies` and re-reads entries after 30 days. A sync that runs
+`accelerator_companies` and re-reads entries after 30 days, or after 7 when the
+page had none. When the first 10 pages a sync or discovery run reads all lack a
+website, the page format has probably changed: that program fails with an error
+and its badges stay as they are. A sync that runs
 out of time stops and the next one resumes from the cache. Until every page has
 been read once, a program's matches are added but none are cleared, and it
 reports `pending`.

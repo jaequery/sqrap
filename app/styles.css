@@ -58,6 +58,13 @@ svg.i { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none;
 .topbar-end { display: flex; align-items: center; gap: 40px; min-width: 0; }
 .top-link { border: 0; background: none; padding: 0; cursor: pointer; color: var(--mute); font-size: 17px; white-space: nowrap; }
 .top-link:hover, .top-link[aria-current="page"] { color: var(--ink); }
+/* "Connect your agent": the top bar's one filled item, an --ink pill. */
+.connect-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none;
+  height: 40px; padding: 0 20px; border-radius: var(--r-pill);
+  background: var(--ink); color: #fff; font-size: 15px; white-space: nowrap;
+}
+.connect-btn:hover { background: #2a2a2a; }
 .account { display: flex; align-items: center; gap: 12px; }
 .avatar {
   display: inline-flex; align-items: center; justify-content: center;
@@ -154,6 +161,9 @@ a.chip-outline:hover, button.chip-outline:hover { background: var(--surface); }
   transition: width 0.2s ease;
 }
 .search:focus-within { width: min(440px, calc(100vw - 340px)); }
+/* In the top bar it leaves room for the links and the pill. */
+.topbar .search { width: min(320px, calc(100vw - 800px)); }
+.topbar .search:focus-within { width: min(440px, calc(100vw - 800px)); }
 .search input {
   flex: 1; min-width: 0; border: 0; outline: 0; background: none;
   font: 16px/1 var(--font); letter-spacing: var(--track); color: var(--ink);
@@ -380,8 +390,8 @@ a.accel-badge:hover { background: var(--surface); }
 .code-block pre { margin: 0; padding: 16px 18px; border-radius: var(--r-lg); background: var(--chip); color: var(--ink); overflow-x: auto; }
 .doc .code-block code { padding: 0; background: none; border-radius: 0; font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0; }
 /* One-click MCP installs (/agents): outlined link chips in a row. */
-.doc .install-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
-.doc .install-links a { text-decoration: none; }
+.doc .connect-cta { margin: 16px 0 20px; }
+.doc .connect-btn { color: #fff; text-decoration: none; }
 @media (max-width: 640px) {
   .doc h1 { font-size: 36px; }
 }
@@ -552,6 +562,18 @@ dialog .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .auth-forgot { margin: -4px 0 8px; font-size: 14.5px; }
 .auth-forgot[hidden], .auth-lead[hidden], #auth-form .field[hidden], #auth-form .row [hidden], .auth-switch[hidden] { display: none; }
 
+/* Connect your agent dialog: the prompt in monospace on --chip, wrapped. */
+#connect { max-width: 560px; }
+.connect-prompt {
+  margin: 0; padding: 16px; border-radius: var(--r-lg); background: var(--chip);
+  font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+#connect .form-status { margin: 12px 0 0; }
+#connect .btn-primary:disabled { opacity: 0.4; cursor: default; }
+#connect .connect-note { margin: 16px 0 0; color: var(--mute); font-size: 14.5px; }
+#connect .connect-note .link { color: inherit; }
+
 /* API keys dialog: the new key once, then the list of keys with a revoke chip each. */
 dialog code { font: 13.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0; }
 dialog p code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--chip); }
@@ -680,6 +702,30 @@ dialog p code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--
 }
 @media (max-width: 1100px) {
   :root { --gutter: 24px; }
+  .topbar-end { gap: 24px; }
+  .topbar .search, .topbar .search:focus-within { width: min(320px, calc(100vw - 680px)); }
+}
+/* The search field hides behind an icon and covers the bar when open. */
+@media (max-width: 900px) {
+  .search-toggle {
+    display: grid; place-items: center; width: 40px; height: 40px; margin-right: -6px;
+    border: 0; border-radius: var(--r-pill); background: none; color: var(--ink); cursor: pointer;
+  }
+  .search-toggle:hover { background: var(--chip); }
+  .topbar .search { display: none; }
+  .search-wrap { position: static; }
+  .topbar.search-open .search, .topbar.search-open .search:focus-within {
+    display: flex; position: absolute; left: var(--gutter); right: var(--gutter); top: 22px; z-index: 1;
+    width: auto; height: 44px; background: var(--chip);
+  }
+  .topbar.search-open .brand { visibility: hidden; }
+  .topbar.search-open .search-toggle { visibility: hidden; }
+  .suggest { top: 72px; left: var(--gutter); right: var(--gutter); width: auto; }
+}
+/* The mark stands alone, so the links and the pill fit beside it. */
+@media (max-width: 760px) {
+  .wordmark { display: none; }
+  .topbar-end { gap: 18px; }
 }
 @media (max-width: 860px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
@@ -699,27 +745,17 @@ dialog p code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--
   .admin-actions { justify-content: flex-start; }
   .admin-shot.desktop img { width: 100%; max-width: 300px; height: auto; aspect-ratio: 16 / 10; }
 }
-/* Phones: the search field hides behind an icon and covers the bar when open. */
+/* Phones: "Connect your agent" takes its own row under the bar. */
 @media (max-width: 640px) {
   :root { --gutter: 16px; }
-  /* The mark stands alone, so every link fits beside Sign in down to 360px. */
+  /* Every link fits beside Sign in down to 360px. */
   .topbar { padding: 16px var(--gutter); gap: 12px; }
-  .wordmark { display: none; }
+  .topbar:has(.connect-btn) { padding-bottom: 56px; }
+  .topbar .connect-btn { position: absolute; left: var(--gutter); right: var(--gutter); bottom: 0; }
   .topbar-end { gap: 14px; }
   .top-link { font-size: 15px; }
-  .search-toggle {
-    display: grid; place-items: center; width: 40px; height: 40px; margin-right: -6px;
-    border: 0; border-radius: var(--r-pill); background: none; color: var(--ink); cursor: pointer;
-  }
-  .search-toggle:hover { background: var(--chip); }
-  .search { display: none; }
-  .search-wrap { position: static; }
-  .topbar.search-open .search {
-    display: flex; position: absolute; left: var(--gutter); right: var(--gutter); top: 12px;
-    width: auto; height: 44px; background: var(--chip);
-  }
-  .topbar.search-open .search-toggle { visibility: hidden; }
-  .suggest { top: 62px; left: var(--gutter); right: var(--gutter); width: auto; }
+  .topbar.search-open .search { top: 14px; }
+  .suggest { top: 64px; }
   .site-head { margin-top: 28px; }
   .site-head h1 { font-size: 36px; }
   .site-head .tagline { font-size: 15px; }

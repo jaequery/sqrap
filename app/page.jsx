@@ -1,4 +1,4 @@
-import { AGENT_CLAIM, FREE_CLAIM, FREE_DETAIL, REPO_URL, SITE_DESCRIPTION, SITE_TITLE } from "../lib/claim";
+import { AGENT_CLAIM, CLAIM, CLAIM_DETAIL, REPO_URL, SITE_DESCRIPTION, SITE_TITLE } from "../lib/claim";
 import Sqrap from "./Sqrap";
 import Mark from "./Mark";
 
@@ -16,7 +16,7 @@ const JSON_LD = JSON.stringify({
   url: "https://sqrap.com/",
   license: "https://opensource.org/licenses/MIT",
   codeRepository: REPO_URL,
-  description: `${FREE_CLAIM} ${FREE_DETAIL} ${AGENT_CLAIM} A free library of real, well-designed websites, labeled by industry, style, theme, palette, page and section. Agents read it as markdown at /designs.md, with no API key.`,
+  description: `${CLAIM} ${CLAIM_DETAIL} ${AGENT_CLAIM} A library of real, well-designed websites, labeled by industry, style, theme, palette, page and section. Agents connect through the MCP server at /mcp with an account's API key.`,
 }).replace(/</g, "\\u003c");
 
 export default function Page() {
@@ -42,6 +42,10 @@ export default function Page() {
           <button className="top-link" id="about-btn" type="button">About</button>
           <a className="top-link" id="liked-link" href="#/liked">Liked</a>
           <a className="top-link" id="boards-link" href="#/boards">Boards</a>
+          <a className="connect-btn" id="connect-btn" href="#/connect">
+            <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0V8ZM12 17v4" /></svg>
+            Connect your agent
+          </a>
           <div className="account" id="account"></div>
         </div>
       </header>
@@ -59,12 +63,12 @@ export default function Page() {
         </button>
         {/* Server-rendered, so agents that fetch the page without running JS read it too. lib/sqrap.js hides it outside the browse views. */}
         <p className="agent-note" id="agent-note">
-          <b>The 100% free, open-source alternative to Mobbin.</b> {FREE_DETAIL}{" "}
+          <b>The open-source alternative to Mobbin.</b> {CLAIM_DETAIL}{" "}
           <a href={REPO_URL} rel="noopener">GitHub</a>
           <br />
           <b>The most AI agent friendly design inspiration site on the internet.</b>{" "}
-          Give your agent a project brief and sqrap.com, and it picks the design that fits.{" "}
-          <a href="/agents">How it works</a> · <a href="/designs.md">Catalog for agents</a> · <a href="/sites">All sites</a>
+          Give your agent a project brief, and it picks the design that fits.{" "}
+          <a href="/agents">How it works</a> · <a href="/sites">All sites</a>
         </p>
         <div className="toolbar" id="toolbar"></div>
         <section className="view" id="view" aria-live="polite"></section>
@@ -77,11 +81,11 @@ export default function Page() {
 
       <dialog id="about">
         <h2>About Sqrap</h2>
-        <p><b>{FREE_CLAIM}</b> {FREE_DETAIL} The code is MIT licensed <a className="link" href={REPO_URL} rel="noopener">on GitHub</a>.</p>
+        <p><b>{CLAIM}</b> {CLAIM_DETAIL} The code is MIT licensed <a className="link" href={REPO_URL} rel="noopener">on GitHub</a>.</p>
         <p>Sqrap is an open library of real, well-designed websites from around the world. Browse by site, by page or by section, search, and filter by platform, page pattern, section type, industry, color, light or dark theme, style and country.</p>
         <p>Every screenshot links to the site it was captured from, and each site's name and logo belong to its owner. Read how we handle account data in the <a className="link" href="/privacy">privacy policy</a>.</p>
         <p>Own a site listed here? <button className="link" id="removal-open" type="button">Request removal</button></p>
-        <p>{AGENT_CLAIM} Every design is labeled so an agent can read it, compare it with your project and pick the best fit: point it at <a className="link" href="/designs.md">the catalog for agents</a> (no key needed) or <a className="link" href="/agents">connect it to Sqrap</a>, and read the <a className="link" href="/terms">terms for agents and API use</a>.</p>
+        <p>{AGENT_CLAIM} Every design is labeled so an agent can read it, compare it with your project and pick the best fit: <a className="link" href="#/connect" id="about-connect">connect your agent</a> with your account's API key, see <a className="link" href="/agents">how it works</a>, and read the <a className="link" href="/terms">terms for agents and API use</a>.</p>
         <form method="dialog"><button className="btn-primary">Got it</button></form>
       </dialog>
 
@@ -130,6 +134,19 @@ export default function Page() {
         </form>
         <p className="auth-switch" id="auth-switch-row"><span id="auth-switch-text"></span> <a className="link" id="auth-switch" href="#/signup">Sign up</a></p>
         <p className="auth-switch"><a className="link" href="/privacy">Privacy</a> · <a className="link" href="/terms">Terms</a></p>
+      </dialog>
+
+      {/* #/connect: lib/sqrap.js fills in the prompt. The key in it is masked until Copy creates one. */}
+      <dialog id="connect" aria-labelledby="connect-title">
+        <h2 id="connect-title">Connect your agent</h2>
+        <p>Copy this prompt and paste it into Claude Code, Cursor or any agent. It sets itself up.</p>
+        <pre className="connect-prompt" id="connect-prompt" tabIndex={0} aria-label="Prompt for your agent"></pre>
+        <p className="form-status" id="connect-status" role="status"></p>
+        <div className="row">
+          <button className="btn-primary" type="button" id="connect-copy">Copy prompt</button>
+          <button className="chip" type="button" id="connect-close">Close</button>
+        </div>
+        <p className="connect-note">The prompt holds your private key, so share it only with your own agent. <a className="link" href="#/keys">Manage keys</a></p>
       </dialog>
 
       <dialog id="keys" aria-labelledby="keys-title">

@@ -1,6 +1,6 @@
 ---
 name: sqrap
-description: Pull real-website design references from Sqrap (sqrap.com) before designing or building marketing pages, community feeds, posts, profiles, submit forms or leaderboards, or sections (hero, feed list, comments…), palettes, themes or section order. Call find_designs first with the project's context as a free-text brief; also MCP search tools, REST with a key, or the keyless markdown catalog at sqrap.com/designs.md.
+description: Pull real-website design references from Sqrap (sqrap.com) before designing or building marketing pages, community feeds, posts, profiles, submit forms or leaderboards, or sections (hero, feed list, comments…), palettes, themes or section order. Call find_designs first with the project's context as a free-text brief; also MCP search tools, REST, or the markdown catalog. Needs a Sqrap account's API key (sqrap.com/#/connect).
 ---
 
 # Sqrap design references
@@ -28,22 +28,19 @@ Skip private app internals (dashboards, settings, editors): Sqrap captures
 public websites, including community pages, not authenticated-only screens.
 
 For a daily link feed with upvotes, start with
-`{ "pattern": "Feed", "industry": "Community & Social" }` or the keyless
-catalog `https://sqrap.com/designs.md?industry=Community%20%26%20Social&pattern=Feed`.
+`{ "pattern": "Feed", "industry": "Community & Social" }` or the
+catalog `https://www.sqrap.com/designs.md?industry=Community%20%26%20Social&pattern=Feed`.
 Zero counts mean references are not captured yet; never invent them.
 
 ## How
 
-**With the MCP server** (`https://sqrap.com/mcp`; tools named `find_designs`, `design_brief`,
+**With the MCP server** (`https://www.sqrap.com/mcp`; tools named `find_designs`, `design_brief`,
 `search_screens`, `search_sections`, `get_site`, `find_similar`, `list_filters`).
-It works without a key: `find_designs` (brief at most 500 characters, no
-image), `search_screens`, `search_sections`, `get_site` and `list_filters`
-answer keyless with a small daily limit per address. A free key from
-https://sqrap.com/#/keys raises the limit, unlocks `design_brief` and
-`find_similar`, and adds full-page images: with a key every result also has
-`fullUrl` (the whole page, or a section's full-size crop) and `lgUrl`, and each
-`find_designs` result a `line` (`<site name> — <page URL> — <full-page image
-URL>`). When you hand references to another agent or a designer, forward those
+Every call needs an API key. If the server answers 401 or is not set up, ask the
+user to open https://www.sqrap.com/#/connect, sign up, copy the prompt and paste
+it to you: it holds their key. Every result has `fullUrl` (the whole page, or a
+section's full-size crop) and `lgUrl`, and each `find_designs` result a `line`
+(`<site name> — <page URL> — <full-page image URL>`). When you hand references to another agent or a designer, forward those
 lines word for word.
 
 1. **Call `find_designs` first, with the project's context, instead of
@@ -76,29 +73,29 @@ Pick two or three references, say what you take from each (layout, hierarchy,
 palette, section order), then design something of your own. Do not copy a
 site's copy, logo or brand.
 
-**Without MCP**, call the REST API with a key from https://sqrap.com/#/keys:
+**Without MCP**, call the REST API with the same key:
 
 ```sh
 curl -H "Authorization: Bearer $SQRAP_API_KEY" -H "Content-Type: application/json" \
   -d '{"brief": "Pricing page for a dev-tools startup; dark, dense, technical", "limit": 6}' \
-  "https://sqrap.com/api/v1/match"
+  "https://www.sqrap.com/api/v1/match"
 curl -H "Authorization: Bearer $SQRAP_API_KEY" \
-  "https://sqrap.com/api/v1/screens?pattern=Pricing&theme=dark&limit=5"
+  "https://www.sqrap.com/api/v1/screens?pattern=Pricing&theme=dark&limit=5"
 curl -H "Authorization: Bearer $SQRAP_API_KEY" \
-  "https://sqrap.com/api/v1/sections?type=Hero&limit=5"
-curl -H "Authorization: Bearer $SQRAP_API_KEY" "https://sqrap.com/api/v1/sites/stripe.com"
-curl -H "Authorization: Bearer $SQRAP_API_KEY" "https://sqrap.com/api/v1/brief?pattern=Pricing&style=minimal"
-curl -H "Authorization: Bearer $SQRAP_API_KEY" "https://sqrap.com/api/v1/similar?id=<section id>&limit=5"
+  "https://www.sqrap.com/api/v1/sections?type=Hero&limit=5"
+curl -H "Authorization: Bearer $SQRAP_API_KEY" "https://www.sqrap.com/api/v1/sites/stripe.com"
+curl -H "Authorization: Bearer $SQRAP_API_KEY" "https://www.sqrap.com/api/v1/brief?pattern=Pricing&style=minimal"
+curl -H "Authorization: Bearer $SQRAP_API_KEY" "https://www.sqrap.com/api/v1/similar?id=<section id>&limit=5"
 ```
 
-The spec is at https://sqrap.com/api/v1/openapi.json. Setup for Claude Code,
+The spec is at https://www.sqrap.com/api/v1/openapi.json. Setup for Claude Code,
 Cursor and VS Code: https://sqrap.com/agents.
 
-**Without a key**, fetch the markdown catalog: https://sqrap.com/designs.md
-lists every design with its industry, styles, theme, palette, captured pages
-and design score, filtered by query parameters
+**As markdown**, with the same `Authorization` header:
+https://www.sqrap.com/designs.md lists every design with its industry, styles,
+theme, palette, captured pages and design score, filtered by query parameters
 (`?industry=SaaS&style=minimal&theme=dark&pattern=Pricing`), and
-`https://sqrap.com/designs/<domain>.md` gives one design's pages with their
+`https://www.sqrap.com/designs/<domain>.md` gives one design's pages with their
 palettes and sections top to bottom.
 
 ## Rules

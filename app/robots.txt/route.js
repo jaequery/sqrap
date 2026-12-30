@@ -16,8 +16,8 @@ const AI_BOTS = [
 ];
 
 // Signed-in, admin and write-only surfaces, and /api/related (it embeds each
-// query on the server CPU). The rest of the public browse API, /api/v1
-// (keyed, with its OpenAPI spec), /mcp and the markdown catalog stay open.
+// query on the server CPU). The rest of the public browse API stays open, and so
+// do /api/v1, /mcp and the markdown catalog, which check the API key themselves.
 const PRIVATE = [
   "/admin", "/api/admin", "/api/auth", "/api/account", "/api/likes", "/api/boards",
   "/api/operator", "/api/cron", "/api/clicks", "/api/removal", "/api/related",
@@ -26,9 +26,9 @@ const PRIVATE = [
 export function GET(request) {
   const o = publicOrigin(request);
   const group = (agents) => [...agents.map((a) => `User-agent: ${a}`), "Allow: /", ...PRIVATE.map((p) => `Disallow: ${p}`)].join("\n");
-  const text = `# Sqrap: a free, open-source design-inspiration library of real websites.
-# Agents and LLMs: start at ${o}/llms.txt (everything in one fetch: ${o}/llms-full.txt).
-# The design catalog is markdown at ${o}/designs.md, no API key needed.
+  const text = `# Sqrap: an open-source design-inspiration library of real websites.
+# Agents and LLMs: start at ${o}/llms.txt.
+# Reading designs over MCP, the API or markdown needs an account's API key: ${o}/#/connect
 
 ${group(["*"])}
 

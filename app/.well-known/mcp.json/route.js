@@ -1,5 +1,5 @@
 import { publicOrigin } from "../../../lib/auth";
-import { ANON_BRIEF_MAX, ANON_TOOLS, INSTRUCTIONS, SERVER_INFO, registerTools } from "../../../lib/agent-mcp";
+import { INSTRUCTIONS, SERVER_INFO, registerTools } from "../../../lib/agent-mcp";
 import serverJson from "../../../server.json" with { type: "json" };
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ function declared() {
   const tools = [];
   const prompts = [];
   registerTools({
-    registerTool: (name, { title, description, annotations }) => tools.push({ name, title, description, keyless: ANON_TOOLS.includes(name), annotations }),
+    registerTool: (name, { title, description, annotations }) => tools.push({ name, title, description, annotations }),
     registerPrompt: (name, { title, description }) => prompts.push({ name, title, description, arguments: [{ name: "brief", required: true }] }),
   });
   return { tools, prompts };
@@ -36,10 +36,10 @@ export function GET(request) {
     remotes: [{ type: "streamable-http", url: `${o}/mcp` }],
     capabilities: { tools: {}, prompts: {} },
     authentication: {
-      required: false,
+      required: true,
       schemes: ["bearer"],
-      description: `Optional. Without a key, ${ANON_TOOLS.join(", ")} work with a small daily limit per address (find_designs: brief at most ${ANON_BRIEF_MAX} characters, no image). A free API key from ${o}/#/keys, sent as "Authorization: Bearer <key>", raises the limit and unlocks every tool.`,
-      keyUrl: `${o}/#/keys`,
+      description: `An account's API key, sent as "Authorization: Bearer <key>". Create an account at ${o}/#/connect and copy the prompt.`,
+      keyUrl: `${o}/#/connect`,
     },
     instructions: INSTRUCTIONS,
     tools,

@@ -73,7 +73,7 @@ Display headings are weight **500**, never bold. Only the wordmark uses 600.
 |---|---|---|
 | `--gutter` | 48px | Page side padding, shared by the top bar and the content. 24px at ≤1100px, 16px at ≤640px |
 | Top bar padding | 24px × `--gutter` | 16px tall padding on phones |
-| Top-bar end gap | 40px | Between search and the links; 14px on phones, with at least 12px between the mark and search |
+| Top-bar end gap | 40px | Between search and the links; 24px at ≤1100px, 18px at ≤760px, 14px on phones, with at least 12px between the mark and search |
 | Brand gap | 10px | Between the mark and the wordmark |
 | Sentence filter | max-width 1100px, centred, ~70px above it (the agent note takes the top of that space) | 56px from the sentence's count line to the grid |
 | Site page | Back link, then the header 40px below, controls 48px below it, attribution 20px below, grid 40px below | Header max-width 900px, centred |
@@ -117,10 +117,15 @@ Chevrons and clear buttons are 14px in `--mute`.
   (`.top-link`) that opens the About dialog, then a "Liked" `.top-link` to
   `#/liked` and a "Boards" one to `#/boards` (`--ink` while that view is open,
   `aria-current="page"`).
-- **≤640px**: the wordmark is hidden and the mark stands alone (the link keeps
-  its "Sqrap home" label), so search, About, Liked, Boards and Sign in all fit.
-  `.top-link` drops to 15px.
-- Signed out, a "Sign in" `.top-link` follows Boards. Signed in, a 32px round
+- **Connect your agent** (`.connect-btn`, to `#/connect`) follows Boards: the
+  bar's one filled item, a 40px `--ink` pill with a white 20px plug icon and 15px
+  label, 20px side padding, `#2a2a2a` on hover. `/agents` uses it without the icon.
+- **≤1100px**: the gap shrinks to 24px. **≤900px**: search hides behind its icon.
+- **≤760px**: the wordmark is hidden and the mark stands alone (the link keeps
+  its "Sqrap home" label), and the gap is 18px.
+- **≤640px**: the pill takes its own full-width row under the bar, so search,
+  About, Liked, Boards and Sign in all fit above it. `.top-link` drops to 15px.
+- Signed out, a "Sign in" `.top-link` ends the bar. Signed in, a 32px round
   avatar (`.avatar`, the initial on `--chip`, `--surface-2` on hover or while
   open) opens the account menu: a `.menu` right-aligned under it with the email
   as a `--faint` group label, then "Liked", "Boards", "API keys" and "Sign out".
@@ -133,7 +138,7 @@ to 440px on focus (0.2s). A leading 18px search icon sits in `--mute`; a clear
 open in a `.suggest` popover (styled like a menu) under the field, at least
 360px wide and right-aligned to it. Pressing `/` focuses it.
 
-**≤640px**: the field hides behind a 40px search icon button
+**≤900px**: the field hides behind a 40px search icon button
 (`.search-toggle`). Tapping it (or pressing `/`) adds `.search-open` to the top
 bar and the field covers the bar at 44px tall. It closes on blur once the query
 is empty, and stays open while a query is set.
@@ -321,7 +326,7 @@ button, with no prev / next. The player keeps its native controls, fills the
 stage at 16:9 up to 1280px wide on `--ink` with `--r-lg`, and starts with sound.
 Closing stops and removes it, and focus returns to the film hero.
 
-### Dialogs (About, Request removal, Sign in, API keys)
+### Dialogs (About, Request removal, Sign in, API keys, Connect your agent)
 `--r-card` (24px), a `--line` hairline, `--shadow-pop`, 32px padding (24px on
 phones), at most 460px wide. The title is display type (28px/500,
 `--track-display`), the body `--ink-2`. Inputs are 44px `--r-pill` fields on
@@ -336,6 +341,11 @@ secondary actions ("Close") are `.chip` buttons.
 right ("Confirm revoke" on the first press). A new key appears once in a box
 with a `--line-2` hairline and `--r-lg`, in monospace on `--chip`, with a `.chip`
 "Copy" beside it.
+
+**Connect your agent** (`#/connect`) is the same dialog at 560px: a lead, the
+prompt (`.connect-prompt`, 13.5px monospace on `--chip`, `--r-lg`, 16px padding,
+wrapped), a status line, "Copy prompt" (primary) and "Close", then a 14.5px
+`--mute` note with a "Manage keys" link. The key in the prompt is masked.
 
 **Document pages** (`/terms`, `/agents`) use `.doc`: a 680px column, a 48px
 display headline, 24px section titles and 17px/500 `h3`s. A copyable snippet
@@ -363,6 +373,7 @@ under `prefers-reduced-motion`.
 ## 8. Responsive
 - **≤1100px**: the gutter shrinks to 24px.
 - **<1280px / <960px / <560px**: the browse grids go to 3, 2 and 1 columns.
-- **≤640px**: the gutter is 16px, the search field hides behind its icon, the
+- **≤900px**: the search field hides behind its icon.
+- **≤640px**: the gutter is 16px, Connect your agent takes its own row, the
   site name drops to 36px and dialogs pad 24px. The top bar must fit at 360px.
 - There is never any horizontal page scroll.

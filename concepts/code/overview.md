@@ -10,7 +10,7 @@ resource:
   - pipeline/run.js
   - app/mcp/route.js
 ---
-Sqrap is a free, open-source design-inspiration library of real websites,
+Sqrap is an open-source design-inspiration library of real websites,
 captured page by page and section by section, judged, then browsed by people
 and queried by agents. Next.js App Router, plain JS, deployed on Vercel.
 

@@ -2,7 +2,7 @@
 // /industries/<slug>, /patterns/<slug>): the top bar, breadcrumbs, the page and
 // a footer of links, all server-rendered so a crawler or agent reads it without
 // JavaScript. The interactive library stays at /#/apps.
-import { FREE_CLAIM, FREE_DETAIL, REPO_URL } from "../../lib/claim";
+import { CLAIM, CLAIM_DETAIL, REPO_URL } from "../../lib/claim";
 import Mark from "../Mark";
 
 // Absolute URLs for JSON-LD, as in app/sitemap.js.
@@ -47,9 +47,9 @@ export default function Shell({ crumbs, children }) {
         {children}
       </main>
       <footer className="seo-foot">
-        <p><b>{FREE_CLAIM}</b> {FREE_DETAIL} <a href={REPO_URL} rel="noopener">GitHub</a></p>
+        <p><b>{CLAIM}</b> {CLAIM_DETAIL} <a href={REPO_URL} rel="noopener">GitHub</a></p>
         <p>
-          <a href="/#/apps">Browse the library</a> · <a href="/sites">All sites</a> · <a href="/sites#industries">Industries</a> · <a href="/sites#patterns">Patterns</a> · <a href="/designs.md">Catalog for agents</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a>
+          <a href="/#/apps">Browse the library</a> · <a href="/sites">All sites</a> · <a href="/sites#industries">Industries</a> · <a href="/sites#patterns">Patterns</a> · <a href="/agents">For agents</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a>
         </p>
         <p>Every design belongs to the site it was captured from; names and logos are their owners'.</p>
       </footer>

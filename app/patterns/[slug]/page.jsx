@@ -24,11 +24,10 @@ export async function generateMetadata({ params }) {
   if (!r) return { title: "Not found — Sqrap", robots: { index: false } };
   const { topic, data } = r;
   const og = data.items.find((i) => i.cover?.sm)?.cover.sm;
-  const md = topic.kind === "page" ? { types: { "text/markdown": `/designs.md?pattern=${encodeURIComponent(topic.value)}` } } : {};
   return {
     title: `${topic.title}: ${data.total} real websites — Sqrap`,
     description: intro(topic, data.total),
-    alternates: { canonical: topic.path, ...md },
+    alternates: { canonical: topic.path },
     openGraph: { title: topic.title, description: intro(topic, data.total), url: topic.path, siteName: "Sqrap", type: "website", ...(og ? { images: [og] } : {}) },
     ...(data.total ? {} : { robots: { index: false } }),
   };

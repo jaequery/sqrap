@@ -156,11 +156,14 @@ a.chip-outline:hover, button.chip-outline:hover { background: var(--surface); }
 /* The top bar's search: a borderless --chip pill that widens on focus. */
 .search {
   display: flex; align-items: center; gap: 8px;
-  width: min(320px, calc(100vw - 800px)); height: 40px; padding: 0 12px 0 14px;
+  width: min(320px, calc(100vw - 340px)); height: 40px; padding: 0 12px 0 14px;
   background: var(--chip); border-radius: var(--r-pill);
   transition: width 0.2s ease;
 }
-.search:focus-within { width: min(440px, calc(100vw - 800px)); }
+.search:focus-within { width: min(440px, calc(100vw - 340px)); }
+/* In the top bar it leaves room for the links and the pill. */
+.topbar .search { width: min(320px, calc(100vw - 800px)); }
+.topbar .search:focus-within { width: min(440px, calc(100vw - 800px)); }
 .search input {
   flex: 1; min-width: 0; border: 0; outline: 0; background: none;
   font: 16px/1 var(--font); letter-spacing: var(--track); color: var(--ink);
@@ -700,7 +703,7 @@ dialog p code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--
 @media (max-width: 1100px) {
   :root { --gutter: 24px; }
   .topbar-end { gap: 24px; }
-  .search, .search:focus-within { width: min(320px, calc(100vw - 680px)); }
+  .topbar .search, .topbar .search:focus-within { width: min(320px, calc(100vw - 680px)); }
 }
 /* The search field hides behind an icon and covers the bar when open. */
 @media (max-width: 900px) {
@@ -711,7 +714,7 @@ dialog p code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--
   .search-toggle:hover { background: var(--chip); }
   .topbar .search { display: none; }
   .search-wrap { position: static; }
-  .topbar.search-open .search {
+  .topbar.search-open .search, .topbar.search-open .search:focus-within {
     display: flex; position: absolute; left: var(--gutter); right: var(--gutter); top: 22px; z-index: 1;
     width: auto; height: 44px; background: var(--chip);
   }
@@ -748,7 +751,7 @@ dialog p code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--
   /* Every link fits beside Sign in down to 360px. */
   .topbar { padding: 16px var(--gutter); gap: 12px; }
   .topbar:has(.connect-btn) { padding-bottom: 56px; }
-  .connect-btn { position: absolute; left: var(--gutter); right: var(--gutter); bottom: 0; }
+  .topbar .connect-btn { position: absolute; left: var(--gutter); right: var(--gutter); bottom: 0; }
   .topbar-end { gap: 14px; }
   .top-link { font-size: 15px; }
   .topbar.search-open .search { top: 14px; }

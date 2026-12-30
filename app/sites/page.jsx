@@ -7,12 +7,12 @@ import Shell, { breadcrumbLd, JsonLd, SITE } from "../_seo/Shell";
 // local `next build`) it lists only the industry and pattern pages.
 export const revalidate = 3600;
 
-const DESCRIPTION = "Every website in Sqrap's free design library, with pages by industry, by page (home, pricing, sign up…) and by section (hero, pricing table, footer…).";
+const DESCRIPTION = "Every website in Sqrap's design library, with pages by industry, by page (home, pricing, sign up…) and by section (hero, pricing table, footer…).";
 
 export const metadata = {
   title: "All sites, industries and patterns — Sqrap",
   description: DESCRIPTION,
-  alternates: { canonical: "/sites", types: { "text/markdown": "/designs.md" } },
+  alternates: { canonical: "/sites" },
   openGraph: { title: "All sites — Sqrap", description: DESCRIPTION, url: "/sites", siteName: "Sqrap", type: "website" },
 };
 
@@ -38,7 +38,7 @@ export default async function SitesIndex() {
       <JsonLd data={[{ "@context": "https://schema.org", "@type": "CollectionPage", name: "All sites on Sqrap", url: `${SITE}/sites`, description: DESCRIPTION }, breadcrumbLd(crumbs)]} />
       <header className="site-head">
         <h1>All sites</h1>
-        <p className="tagline seo-intro">{DESCRIPTION} Agents can read the same library as markdown at <a href="/designs.md">/designs.md</a>.</p>
+        <p className="tagline seo-intro">{DESCRIPTION} Agents read the same library with an API key: <a href="/agents">connect your agent</a>.</p>
       </header>
 
       <h2 id="industries" className="group-title">By industry</h2>

@@ -1,7 +1,7 @@
 # Sqrap
 
-**Sqrap is the 100% free, open-source alternative to Mobbin.** No paywall, no
-account needed to browse, and the code is MIT licensed (see [LICENSE](LICENSE)).
+**Sqrap is the open-source alternative to Mobbin.** Free to browse. Agents need
+an account and API key. The code is MIT licensed (see [LICENSE](LICENSE)).
 Sqrap is an independent project, not affiliated with Mobbin.
 
 A public design-inspiration library of real, well-designed websites. A local
@@ -619,10 +619,9 @@ left-aligned, ~720px tall; headline, subcopy, 2 CTAs, 1 image`. A section
 without an outline still gets its type and height. Agents get `outline` and the
 `layout` line on section records, and `layout` (the page's sections top to
 bottom, each `{ sectionId, type, line, sm, fullUrl }`) on screen records, match
-results and design briefs (REST and MCP, `Outline` in the OpenAPI spec; keyless
-MCP calls get no `fullUrl`). `/designs/<domain>.md` lists each page's layout and
+results and design briefs (REST and MCP, `Outline` in the OpenAPI spec). `/designs/<domain>.md` lists each page's layout and
 `/llms-full.txt` each site's main page's, one numbered line per section with its
-small crop only (keyless surfaces never link full-size images).
+small crop only (the markdown catalog never links full-size images).
 
 `npm run outline:check -- stripe.com notion.com spiegel.de --out <dir>` prints
 the lines for live pages without a database and writes each section's crop to
@@ -1326,7 +1325,8 @@ The Bots tab (`#/bots`) shows, for the last 30 UTC days, which AI crawlers,
 assistants and agents reached Sqrap and on which surface: `/llms.txt`,
 `/llms-full.txt`, `/designs.md`, `/designs/*.md`, `/sitemap.xml`, `/robots.txt`,
 `/mcp`, `/api/v1/*`, `/.well-known/*` and the HTML pages. It also splits POST
-`/mcp` calls into keyed and anonymous ones and counts MCP clients by the
+`/mcp` calls into those sent with a key and those without (refused with a 401 since
+December 2026) and counts MCP clients by the
 `clientInfo.name` they send on `initialize`.
 
 `proxy.js` classifies each request by user agent with the single list in
@@ -1580,7 +1580,7 @@ moodboard"), free and as many as anyone needs.
 - Limits, against abuse rather than to sell an upgrade: 200 boards per account,
   1,000 designs per board, names of 1 to 60 characters.
 
-## Design catalog for agents (no key)
+## Design catalog for agents
 
 Sqrap's claim, shown on the home page, in About, on `/agents` and in the
 agent-readable files (`lib/claim.js`): it is the most AI agent friendly design
@@ -1588,8 +1588,9 @@ inspiration site on the internet. The home page's shell is server-rendered, so
 an agent that fetches it without running JavaScript reads that line, a
 JSON-LD `WebSite` description and links to the catalog.
 
-Any agent that can fetch a URL can pick a design for a project, with no API key
-(`lib/agent-catalog.js`):
+Any agent that can fetch a URL can pick a design for a project, with an account's
+API key as `Authorization: Bearer <key>` (`lib/agent-catalog.js`, checked by
+`agentText` in `lib/agent-api.js`):
 
 - `/designs.md` (`app/designs.md/route.js`): the public sites as markdown, 24 a
   page (`?page=`), each with its tagline, industry, styles, theme, dominant
@@ -1606,11 +1607,14 @@ Any agent that can fetch a URL can pick a design for a project, with no API key
   when the site is not public.
 
 Both are the browse API's public data (only public sites, never `full`/`lg`
-shots), cached on the CDN for a minute (so a removal shows within it), and
-not counted against any key. The MCP server and the Agent API below give agents
-more (image tiles, sections by type, similarity, briefs) with a key; with one,
-an agent can skip the catalog and send its project brief to `find_designs`
-(see Match a brief), as the `/designs.md` guide tells it.
+shots). Each call counts against the key's daily quota and, when it succeeds, in
+the weekly usage (`designs.md`, `designs/*.md`, `llms-full.txt`). Without a valid
+key they answer 401 with a short markdown body saying how to connect. Every
+response is `private, no-store`, so no cache can serve a keyed answer to a caller
+without a key. The MCP server and the Agent API below take the same key and give
+more (image tiles, sections by type, similarity, briefs); an agent can also skip
+the catalog and send its project brief to `find_designs` (see Match a brief), as
+the `/designs.md` guide tells it.
 
 Entry points for crawlers, AI search and agents:
 
@@ -1621,17 +1625,18 @@ Entry points for crawlers, AI search and agents:
   Perplexity-User, Google-Extended, Applebot-Extended, CCBot, Bytespider,
   meta-externalagent). Admin, auth, account, likes, boards, operator, cron,
   clicks and removal APIs are disallowed in every group. Ends with `Sitemap:`.
-- `/sitemap.xml` (`app/sitemap.js`): `/`, `/agents`, `/sites`, `/designs.md`, `/llms.txt`,
-  `/llms-full.txt`, `/terms`, every industry and pattern page with public
-  examples, and per public site its `/sites/<domain>` page and `/designs/<domain>.md`
+- `/sitemap.xml` (`app/sitemap.js`): `/`, `/agents`, `/sites`, `/llms.txt`,
+  `/terms`, every industry and pattern page with public
+  examples, and per public site its `/sites/<domain>` page
   (`sitemapSites` in `lib/agent-catalog.js`: public status, no blocking opt-out),
   `lastModified` from its latest captured screen. Built at deploy and rebuilt at
   most hourly; a build without `DATABASE_URL` lists only the fixed pages. One
   sitemap holds 50,000 URLs: past that, split it with `generateSitemaps`.
-- `/llms.txt` (`app/llms.txt/route.js`, text in `lib/llms.js`) and
-  `/llms-full.txt` (`app/llms-full.txt/route.js`): llms.txt followed by every
-  public design (`fullCatalogMarkdown`), so an agent takes the whole library in
-  one fetch; an hour on the CDN.
+- `/llms.txt` (`app/llms.txt/route.js`, text in `lib/llms.js`): what Sqrap is and
+  how an agent connects. Public, and instructions only: no catalog entries.
+  `/llms-full.txt` (`app/llms-full.txt/route.js`) is llms.txt followed by every
+  public design (`fullCatalogMarkdown`), so an agent with a key takes the whole
+  library in one fetch.
 - Markdown by `Accept`: `proxy.js` rewrites `/` to `/index.md` (the llms.txt
   text) and `/agents` to `/agents.md` (the setup guide, `lib/agents-guide.js`,
   which the HTML page shares its snippets with) when the request lists
@@ -1651,7 +1656,7 @@ carry the same public data as real HTML, readable without JavaScript:
   `/designs/<domain>.md`: the name, a link to the source domain, industry,
   styles, theme, dominant color, palette, design score and the judge's reasons,
   each captured page (desktop and mobile `sm` thumbnails) with its sections top
-  to bottom, similar sites, and links to the markdown twin and the interactive
+  to bottom, similar sites, and a link to the interactive
   view (`/#/app/<id>`). A site id or another spelling of the domain redirects
   (308) to the stored domain; a site that is not public answers 404.
 - `/industries/<slug>` (e.g. `/industries/food-and-drink`) and
@@ -1662,8 +1667,7 @@ carry the same public data as real HTML, readable without JavaScript:
   topic with no public examples renders with `noindex` and stays out of the sitemap.
 
 Each page has its title, description, canonical URL, an `sm` thumbnail as the
-OG image (never `full`/`lg`), `<link rel="alternate" type="text/markdown">` to
-its markdown twin, and JSON-LD (`CreativeWork` with `isBasedOn` the source URL
+OG image (never `full`/`lg`), and JSON-LD (`CreativeWork` with `isBasedOn` the source URL
 for a site, `CollectionPage` for a topic, plus a `BreadcrumbList`). They are
 ISR: rendered on first request and cached (10 minutes for a site page, an hour
 for the rest). The per-site and per-topic pages are not rendered at build time; `/sites`, like the sitemap, is prerendered at build when `DATABASE_URL` is set and lists only the topic pages without it. A removal request
@@ -1673,9 +1677,10 @@ for the rest). The per-site and per-topic pages are not rendered at build time; 
 ## Agent API
 
 A read-only, keyed JSON API for scripts and AI agents under `/api/v1/`
-(the MCP server also has a keyless tier, see MCP server),
 described by a hand-written OpenAPI 3.1 spec at `/api/v1/openapi.json` (no key
 needed; `lib/openapi.js`, keep it in step with the routes). The MCP server wraps it.
+Examples use `www.sqrap.com`: `sqrap.com` redirects there, and many clients drop the
+`Authorization` header when a redirect changes the host.
 
 | Route | Returns |
 | --- | --- |
@@ -1703,8 +1708,8 @@ thumbnails, plus, because every call carries a key, `fullUrl` (the whole page,
 screen and the section's own full-size crop as `fullUrl` on each section
 (versioned like the other links, null when the shot does not exist). They link
 `/shots`, which serves only public, non-opted-out sites and 404s for any other.
-The keyless surfaces (`/designs.md`, `/designs/<domain>.md`, `/llms-full.txt`,
-keyless MCP) stay `sm` only. Successful reads send
+The markdown catalog (`/designs.md`, `/designs/<domain>.md`, `/llms-full.txt`)
+stays `sm` only. Successful reads send
 `Cache-Control: s-maxage=300` with `Vary: Authorization`. Vercel's CDN never
 caches a request that carries `Authorization`, so every call through it reaches
 the key check and the quota; a caller's own shared proxy may still replay a
@@ -1719,8 +1724,25 @@ Routes: `app/api/account/keys` (GET list, POST create) and
 `app/api/account/keys/[id]` (DELETE revoke), JSON bodies only.
 
 ```sh
-curl -H "Authorization: Bearer $SQRAP_KEY" https://sqrap.com/api/v1/sites/stripe.com
+curl -H "Authorization: Bearer $SQRAP_KEY" https://www.sqrap.com/api/v1/sites/stripe.com
 ```
+
+### Connect your agent
+
+**Connect your agent** in the top bar (`#/connect`, `lib/sqrap.js`) opens a
+dialog with a prompt to paste into any agent: the MCP address, the key header and
+what to do first. Only a key's hash is stored, so an old key cannot be shown
+again: opening the dialog creates nothing and shows a masked key, the first press
+of **Copy prompt** creates one (`POST /api/account/keys`, named e.g. "Connect
+prompt, Dec 29"), and later presses in the same open dialog reuse it. Closing
+drops it from the page. At 3 keys the dialog says so and links to `#/keys`; it
+never revokes one. The address in the prompt is the origin the page is on.
+
+Signed out, `#/connect` opens the auth dialog in sign-up mode and the visitor
+lands on the connect dialog after an email sign-up, an email sign-in or Google.
+The return target (`connect` or `keys`) is an allowlist (`returnTarget` in
+`lib/auth.js`), carried in the hash as `?next=` and through Google in the
+short-lived OAuth cookie, never a URL.
 
 **Quota.** Each key may make `SQRAP_API_DAILY_QUOTA` calls (default 1000) per
 UTC day; past that, calls answer 429 with `Retry-After` (seconds to midnight
@@ -1819,9 +1841,9 @@ requests a minute per client address, and is cached for 5 minutes.
 npm run db:migrate                    # 009: pgvector and the embeddings table; 018: SigLIP
 npm run embed:backfill                # dry run: 50 sections, estimated total time
 npm run embed:backfill -- --yes       # everything pending (--batch 32 --limit N)
-curl -H "Authorization: Bearer $SQRAP_KEY" "https://sqrap.com/api/v1/similar?id=<section id>&limit=5"
+curl -H "Authorization: Bearer $SQRAP_KEY" "https://www.sqrap.com/api/v1/similar?id=<section id>&limit=5"
 curl -H "Authorization: Bearer $SQRAP_KEY" -H "Content-Type: image/png" --data-binary @shot.png \
-  "https://sqrap.com/api/v1/similar?kind=sections"
+  "https://www.sqrap.com/api/v1/similar?kind=sections"
 ```
 
 ## Match a brief
@@ -1913,7 +1935,7 @@ npm run embed:sites                   # dry run: 50 sites, timed, nothing stored
 npm run embed:sites -- --yes          # everything pending (--batch 48 --limit N)
 curl -H "Authorization: Bearer $SQRAP_KEY" -H "Content-Type: application/json" \
   -d '{"brief": "Members-only daily feed where people post links and upvote. Calm, minimal.", "kind": "screens", "limit": 8}' \
-  https://sqrap.com/api/v1/match
+  https://www.sqrap.com/api/v1/match
 ```
 
 ## Design brief
@@ -1937,7 +1959,7 @@ free-text description of the project rather than exact filters, use
 `find_designs` (see Match a brief).
 
 ```sh
-curl -H "Authorization: Bearer $SQRAP_KEY" "https://sqrap.com/api/v1/brief?pattern=Pricing&theme=dark&style=minimal&reference=linear.app"
+curl -H "Authorization: Bearer $SQRAP_KEY" "https://www.sqrap.com/api/v1/brief?pattern=Pricing&theme=dark&style=minimal&reference=linear.app"
 ```
 
 ## MCP server
@@ -1945,9 +1967,9 @@ curl -H "Authorization: Bearer $SQRAP_KEY" "https://sqrap.com/api/v1/brief?patte
 `/mcp` (`app/mcp/route.js`, tools in `lib/agent-mcp.js`) is a remote MCP server
 for coding agents: Streamable HTTP, stateless, built on `mcp-handler` 2.x and
 `@modelcontextprotocol/server` 2.x (zod 4). It takes the same API key as the
-Agent API (`Authorization: Bearer <key>`; an unknown or revoked one answers 401
-before any MCP handling) and calls the same reads directly, not over HTTP.
-Without an `Authorization` header it works keyless (below).
+Agent API (`Authorization: Bearer <key>`; a missing, unknown or revoked one answers
+401 before any MCP handling, with how to get a key) and calls the same reads
+directly, not over HTTP.
 
 | Tool | Does |
 | --- | --- |
@@ -1964,47 +1986,31 @@ counted as `mcp/<tool>` in the weekly usage; `initialize`, `tools/list` and
 `prompts/list` cost nothing. The `pick_design` prompt (argument `brief`) walks
 the agent through `find_designs` → `get_site` → crediting the source.
 
-**Keyless tier.** A request with no `Authorization` header may call
-`find_designs`, `search_screens`, `search_sections`, `get_site` and
-`list_filters` (`ANON_TOOLS` in `lib/agent-mcp.js`); `design_brief` and
-`find_similar` need a key (many queries per call, image embeddings). Keyless
-`find_designs` takes a brief of at most 500 characters and no `image`, since
-the brief is embedded on the function's CPU. `chargeAnon` (`lib/agent-quota.js`)
-counts `SQRAP_ANON_DAILY_QUOTA` calls (default 50) per caller address per UTC
-day, keyed on a hash of `clientIp` (the stamped socket peer, never a
-client-sent `X-Forwarded-For`; IPv6 counts per /64), plus
-`SQRAP_ANON_GLOBAL_DAILY_QUOTA` (default 5000) across all keyless callers to cap
-spend. Unlike keyed calls it fails closed: a Redis error, or no Redis on
-Vercel, refuses keyless calls. Over the limit a tool answers "create a free key
-at `<origin>/#/keys` for more". Successful keyless calls count as
-`mcp-anon/<tool>` and never as an active key. `SQRAP_ANON_DAILY_QUOTA=0` turns
-the tier off. Results are compact JSON (source `domain` and `sourceUrl`, site
+Results are compact JSON (source `domain` and `sourceUrl`, site
 name, pattern or section type, palette, theme, image URLs), 12 per page by
-default and at most 24. A keyed call also gets `fullUrl`/`lgUrl` (a section's
+default and at most 24. They carry `fullUrl`/`lgUrl` (a section's
 full-size crop as `fullUrl`) on `find_designs`, `search_screens`,
 `search_sections`, `get_site`, `find_similar` and `design_brief` results, and
-each `find_designs` result its forwardable `line`; a keyless call never gets
-them (only agent tiles and `sm`), and inlined images always come from those. With `include_images: true`
+each `find_designs` result its forwardable `line`; inlined images always come from
+the agent tiles and `sm`. With `include_images: true`
 up to four of the images are also inlined as WebP, 512px wide and at most
 1024px tall. Tool descriptions and the server instructions ask the agent to
 credit the source site and point at `/terms`.
 
 ```sh
-claude mcp add --transport http sqrap https://sqrap.com/mcp   # keyless
-claude mcp add --transport http sqrap https://sqrap.com/mcp --header "Authorization: Bearer $SQRAP_KEY"
-npx @modelcontextprotocol/inspector --cli https://sqrap.com/mcp --transport http \
+claude mcp add --transport http sqrap https://www.sqrap.com/mcp --header "Authorization: Bearer $SQRAP_KEY"
+npx @modelcontextprotocol/inspector --cli https://www.sqrap.com/mcp --transport http \
   --header "Authorization: Bearer $SQRAP_KEY" --method tools/list
 ```
 
 Around it: `/agents` (`app/agents/`) is the setup page for Claude Code, Cursor
-and VS Code (one-click keyless install links, the key as an upgrade, and an
+and VS Code (it leads with Connect your agent, then setup by hand and an
 `AGENTS.md`/`CLAUDE.md` snippet to copy), linked from About and the API keys dialog;
 `/.well-known/mcp.json` (`app/.well-known/mcp.json/route.js`) is the MCP server
-card (endpoint, transport, optional auth, tools and prompts), whose name,
+card (endpoint, transport, auth, tools and prompts), whose name,
 description and version come from `server.json` — bump the version there; `skills/sqrap/SKILL.md`
 is a Claude Code skill saying when and how to use Sqrap; `/llms.txt`
-(`app/llms.txt/route.js`) describes Sqrap for LLMs and points to the keyless
-design catalog; `server.json` is the MCP
+(`app/llms.txt/route.js`) describes Sqrap for LLMs and how to connect; `server.json` is the MCP
 Registry entry (`com.sqrap/mcp`), published by the owner with `mcp-publisher`
 after verifying the sqrap.com domain.
 
@@ -2044,7 +2050,7 @@ after verifying the sqrap.com domain.
 - `app/api/removal/route.js`: public removal requests
 - `app/terms/page.jsx`: the terms for agents and API use
 - `app/mcp/route.js`, `lib/agent-mcp.js`, `app/agents/`, `skills/sqrap/`, `app/llms.txt/route.js`, `server.json`: the MCP server, its setup page, the Claude Code skill, llms.txt and the MCP Registry entry (see MCP server)
-- `app/designs.md/route.js`, `app/designs/[ref]/route.js`, `lib/agent-catalog.js`, `lib/claim.js`: the keyless markdown design catalog for agents and Sqrap's claim (see Design catalog for agents)
+- `app/designs.md/route.js`, `app/designs/[ref]/route.js`, `lib/agent-catalog.js`, `lib/claim.js`: the markdown design catalog for agents and Sqrap's claim (see Design catalog for agents)
 - `app/robots.txt/route.js`, `app/sitemap.js`, `app/llms.txt/route.js`, `app/llms-full.txt/route.js`, `lib/llms.js`, `proxy.js`, `app/index.md/route.js`, `app/agents.md/route.js`, `lib/agents-guide.js`: robots.txt, the sitemap, llms.txt and markdown by Accept for crawlers and agents (see Design catalog for agents)
 - `app/api/auth/**`, `lib/auth.js`: accounts (see Accounts) and API keys
 - `app/api/likes/**`: saved designs and the Liked view's data (see Saved designs)
@@ -2063,7 +2069,7 @@ State lives in the hash, so every view can be shared:
 `#/similar/<id>` (more like a section or home-page screen), `#/liked`
 (the signed-in account's saved sites and pages), `#/boards` and `#/board/<id>`
 (the account's boards), `#/b/<share id>` (a public board), `#/keys` (the API keys dialog,
-after signing in), plus
+after signing in), `#/connect` (Connect your agent, after signing up), plus
 `?q=&platform=&pattern=&section=&industry=&color=&theme=&style=&country=`. `platform`
 is `desktop` or `mobile`, `color` a color bucket, `theme` `light` or `dark`,
 `style` a style id such as `minimal` and `country` a two-letter code such as `JP`.

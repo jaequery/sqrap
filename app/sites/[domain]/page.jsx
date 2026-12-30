@@ -32,7 +32,7 @@ export async function generateMetadata({ params }) {
   const og = s.pages[0]?.screens[0]?.sm;
   return {
     title, description,
-    alternates: { canonical: path, types: { "text/markdown": `/designs/${s.domain}.md` } },
+    alternates: { canonical: path },
     openGraph: { title, description, type: "article", url: path, siteName: "Sqrap", ...(og ? { images: [{ url: og, alt: `Home page of ${s.domain}` }] } : {}) },
     twitter: { card: "summary_large_image", title, description },
     // A public site with no captured page yet is too thin to index.
@@ -86,7 +86,6 @@ export default async function SitePage({ params }) {
         )}
         <p className="site-links">
           <a className="btn-primary" href={`/#/app/${encodeURIComponent(s.id)}`}>Open in the library</a>
-          <a className="chip chip-outline" href={`/designs/${s.domain}.md`} type="text/markdown">Markdown for agents</a>
         </p>
       </header>
 

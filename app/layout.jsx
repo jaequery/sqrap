@@ -5,8 +5,8 @@ export const metadata = {
   metadataBase: new URL("https://sqrap.com"),
   title: SITE_TITLE,
   description: SITE_DESCRIPTION,
-  // For agents: the markdown design catalog and llms.txt.
-  alternates: { types: { "text/markdown": "/designs.md", "text/plain": "/llms.txt" } },
+  // For agents: how to connect and what they can read.
+  alternates: { types: { "text/plain": "/llms.txt" } },
 };
 
 export default function RootLayout({ children }) {

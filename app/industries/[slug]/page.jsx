@@ -24,7 +24,7 @@ export async function generateMetadata({ params }) {
   return {
     title: `${topic.title}: ${data.total} real examples — Sqrap`,
     description: intro(topic, data.total),
-    alternates: { canonical: topic.path, types: { "text/markdown": `/designs.md?industry=${encodeURIComponent(topic.value)}` } },
+    alternates: { canonical: topic.path },
     openGraph: { title: topic.title, description: intro(topic, data.total), url: topic.path, siteName: "Sqrap", type: "website", ...(og ? { images: [og] } : {}) },
     ...(data.total ? {} : { robots: { index: false } }),
   };

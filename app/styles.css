@@ -554,13 +554,38 @@ dialog .row .chip { margin: 12px 0 0; height: 40px; padding: 0 18px; }
 dialog .link { border: 0; background: none; padding: 0; cursor: pointer; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 dialog .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-/* Auth dialog: the Google button is an outlined chip, the mode switch a plain link. */
-.google-btn { margin: 0 0 16px; height: 44px; padding: 0 20px; }
-.google-btn[hidden] { display: none; }
-.auth-switch { margin: 16px 0 0; font-size: 14.5px; }
-/* "Forgot password?" sits under the password field; the lead explains forgot, reset and verify. */
-.auth-forgot { margin: -4px 0 8px; font-size: 14.5px; }
-.auth-forgot[hidden], .auth-lead[hidden], #auth-form .field[hidden], #auth-form .row [hidden], .auth-switch[hidden] { display: none; }
+/* Auth dialog: title and lead, Google, an "or" divider, the email form, a centred footer. */
+#auth { max-width: 420px; }
+#auth h2 { margin: 0 0 8px; padding-right: 36px; }
+#auth .auth-lead { margin: 0 0 24px; color: var(--mute); font-size: 16px; }
+.dialog-close {
+  position: absolute; top: 20px; right: 20px;
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 0; border-radius: var(--r-pill); background: var(--chip); color: var(--ink); cursor: pointer;
+}
+.dialog-close:hover { background: var(--surface-2); }
+.dialog-close svg.i { width: 16px; height: 16px; }
+.google-btn {
+  display: flex; align-items: center; justify-content: center; gap: 12px; height: 48px;
+  border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--bg);
+  color: var(--ink); font-size: 16px; font-weight: 500;
+}
+.google-btn:hover { background: var(--surface); }
+.google-btn svg { width: 20px; height: 20px; flex: none; }
+.auth-or { display: flex; align-items: center; gap: 14px; margin: 20px 0 16px; color: var(--mute); font-size: 14px; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+/* "Forgot password?" shares the label's row but comes after the input in the page. */
+#auth .auth-password { display: grid; grid-template-columns: 1fr auto; }
+.auth-password input, .auth-password .err { grid-column: 1 / -1; }
+.auth-password input { grid-row: 2; min-width: 0; }
+.auth-forgot { grid-area: 1 / 2; color: var(--mute); }
+.auth-forgot:hover, .auth-foot a:hover { color: var(--ink); }
+#auth .form-status { margin: 0; }
+#auth .btn-primary { display: flex; justify-content: center; width: 100%; height: 48px; margin: 20px 0 0; font-size: 16px; font-weight: 500; }
+#auth .auth-foot { margin: 16px 0 0; color: var(--mute); font-size: 13.5px; text-align: center; }
+#auth .auth-foot:not([hidden]) + .auth-foot { margin-top: 8px; }
+.auth-foot .link { color: var(--ink-2); }
+#auth [hidden] { display: none; }
 
 /* Connect your agent dialog: the prompt in monospace on --chip, wrapped. */
 #connect { max-width: 560px; }

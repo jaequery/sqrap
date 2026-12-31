@@ -335,6 +335,23 @@ and the focus ring stays `--accent`. An invalid field gets a 1px inset `--ink`
 ring. The primary button is a 40px full pill in `--ink` with white text;
 secondary actions ("Close") are `.chip` buttons.
 
+**Sign in** (`#auth`: sign in, sign up, and the emailed-link steps) is the same
+dialog at 420px, everything left-aligned but the footer. Top to bottom:
+- A 36px round `--chip` close button (`.dialog-close`, 16px X), 20px from the
+  top right, instead of a "Close" chip.
+- The title, then a 16px `--mute` lead.
+- "Continue with Google" (`.google-btn`): a full-width 48px pill, white with a
+  `--line-2` hairline, 16px/500 `--ink`, `--surface` on hover. Google's "G" sits
+  at 20px, 12px left of the label. Its four brand colours are the one exception
+  to the token rule: never recolour the logo, and never use them elsewhere.
+- An "or" divider (`.auth-or`): 14px `--mute` between two `--line` hairlines,
+  hidden whenever the Google button is.
+- The fields, with "Forgot password?" in 14.5px `--mute` at the right end of the
+  Password label row.
+- The submit button, a full-width 48px `--ink` pill, 16px/500.
+- A centred 13.5px `--mute` footer: the mode switch (link underlined in
+  `--ink-2`), then "Privacy · Terms".
+
 **API keys** (`#/keys`) is a dialog of the same kind: a list of keys
 (`.key-list`), one per row between `--line` hairlines, the name at 500 over a
 14.5px `--mute` line (prefix · created date) with a `.chip` "Revoke" on the

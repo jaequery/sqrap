@@ -1,7 +1,7 @@
 # Sqrap style guide
 
 Sqrap is a quiet, white library UI with lots of space, warm grey chips and
-large, tightly tracked type. A slim top bar carries the brand, search and About,
+large, bold, highly legible type. A slim top bar carries the brand, search and About,
 and everything else sits in the page below it.
 
 The look is Sqrap's own. Do not borrow another product's signature pieces
@@ -20,14 +20,14 @@ Every neutral sits in one warm family: greys lean slightly yellow, never blue.
 |---|---|---|
 | `--bg` | `#FFFFFF` | Page background, active segment, popovers |
 | `--ink` | `#141414` | Primary text, the mark, primary button fill, the active page-pattern chip on the site page |
-| `--ink-2` | `#3D3C39` | Secondary body text (dialogs, fact chips) |
-| `--mute` | `#8A8A87` | Top-bar links, placeholders, inactive segments and pills, card captions after the name |
-| `--faint` | `#B4B3AE` | Tertiary text: counts in menus, trailing icons |
+| `--ink-2` | `#3D3C39` | Secondary body text (dialogs, fact chips), top-bar links, the `+ color` add-chips |
+| `--mute` | `#5C5B57` | Placeholders, inactive segments and pills, card captions after the name |
+| `--faint` | `#696864` | Tertiary text: counts in menus, unset facets in the sentence, trailing icons |
 | `--chip` | `#F0EFEC` | Fill of chips, segmented-control tracks, the search field, and card frames behind phone shots, section crops and skeletons |
 | `--surface` | `#F7F6F3` | Hover fill |
 | `--surface-2` | `#EFEEE9` | Pressed or set state, chip hover |
 | `--line` | `#E8E7E3` | Hairline borders on pills, menus, dialogs and card frames |
-| `--line-2` | `#DCDBD6` | Borders on active or selected items, outlined chips, hovered card frames |
+| `--line-2` | `#DCDBD6` | Borders on active or selected items, outlined chips, hovered card frames; the lightbox caption on `--scrim` |
 | `--accent` | `#F2622E` | The only accent. It colors the **icon** of an active item or pill and the focus ring. It is never a surface fill. |
 | `--scrim` | `rgba(12,12,12,.9)` | Lightbox backdrop |
 | `--chip-dark` | `rgba(240,239,236,.14)` | `--chip` on the dark scrim: the lightbox's domain chip and round buttons |
@@ -41,31 +41,49 @@ Cards have no backdrop color: a screenshot sits in a white frame with a
 
 ## 2. Typography
 
-Font: **Inter Tight** (Google Fonts, weights 400/500/600/700, loaded in
-`app/layout.jsx`), falling back to `ui-sans-serif, -apple-system, Segoe UI`.
-Antialiasing is `antialiased`.
+Font: **Atkinson Hyperlegible Next** (Google Fonts, variable weights 400 to 800,
+loaded in `app/layout.jsx`), falling back to `ui-sans-serif, -apple-system, Segoe UI`.
+Antialiasing is `antialiased`. Code keeps the system monospace.
+
+`--mute` and `--faint` are both at least 4.5:1 on `--bg` and on `--chip`; keep any
+new text grey above that. Neither is readable on `--scrim`.
 
 Tracking tokens:
 
 | Token | Value | Use |
 |---|---|---|
-| `--track` | `-0.02em` | Default for all UI text |
-| `--track-tight` | `-0.03em` | Card names, section titles |
-| `--track-display` | `-0.04em` | Display type: the wordmark, page headlines, empty-state and dialog titles |
+| `--track` | `0` | Default for all UI text |
+| `--track-tight` | `-0.005em` | Smaller sub-headings |
+| `--track-display` | `-0.025em` | Display type: the wordmark, page headlines, group, empty-state and dialog titles |
 
-Display headings are weight **500**, never bold. Only the wordmark uses 600.
+Weights:
+
+| Weight | Use |
+|---|---|
+| **800** | Display type: the wordmark, the filter sentence, site names, dialog, group, `.doc` and empty-state titles |
+| **700** | Filled buttons, the Google button, the avatar, the lead name in captions, bold lead sentences, sub-headings, a selected menu item |
+| **600** | Top-bar links, chips, segments, menu items, field labels, text links, badges |
+| **500** | Body text and inputs. Nothing in the UI font is lighter |
+
+Sizes are whole steps: 54, 48, 29, 24, 18, 17, 16 and 15px. Only counts, badges and
+dense admin captions go down to 13px, never below. Do not add half-pixel sizes.
 
 | Role | Size | Weight | Color | Notes |
 |---|---|---|---|---|
-| Wordmark | 24px | 600 | `--ink` | `--track-display`, line-height 1 |
-| Top-bar link ("About") | 17px | 400 | `--mute` → `--ink` on hover | |
-| Search input | 16px | 400 | `--ink` (placeholder `--mute`) | |
-| Chip, segment, pill label | 15px | 400 | `--ink` / `--mute` | Inactive segments and pills are `--mute` |
-| Card caption | 15px | 400 | `--mute` | One line with ellipsis; the lead name is 500 in `--ink` |
-| Tagline, caption | 14.5px | 400 | `--mute` | |
-| Site name (site page) | 48px | 500 | `--ink` | `--track-display`; 36px at ≤640px |
-| Group title ("Sections"), dialog title | 28px | 500 | `--ink` | `--track-display`; group title 24px at ≤640px |
-| Menu item | 14.5px | 400 | `--ink` | 500 when selected; count at 12.5px in `--faint`, tabular numerals |
+| Filter sentence | 54px | 800 | `--ink`, unset facets `--faint` | `--track-display`; 30px at ≤640px |
+| Site name (site page), document title | 48px | 800 | `--ink` | `--track-display`; 36px at ≤640px |
+| Group title ("Sections"), dialog and empty-state title | 29px | 800 | `--ink` | `--track-display`; group title 24px, dialog title 26px at ≤640px |
+| Wordmark | 24px | 800 | `--ink` | `--track-display`, line-height 1 |
+| Result count and "Clear" | 18px | 500 / 600 | `--mute` | 16px at ≤640px |
+| Sub-heading | 18px | 700 | `--ink` | `--track-tight` |
+| Top-bar link ("About") | 17px | 600 | `--ink-2` → `--ink` on hover | 15px at ≤640px |
+| Google and dialog primary buttons | 17px | 700 | `--ink` / white | |
+| Dialog lead, tagline, document body | 17px | 500 | `--mute` / `--ink-2` | Site-page tagline 15px at ≤640px |
+| Body, inputs, search | 16px | 500 | `--ink` (placeholder `--mute`) | |
+| Chip, segment, menu item, field label | 16px | 600 | `--ink` / `--mute` | Inactive segments are `--mute`; a selected menu item is 700 |
+| Card caption | 16px | 500 | `--mute` | One line with ellipsis; the lead name is 700 in `--ink` |
+| Agent note, footnote, menu group label, "or", attribution | 15px | 500 | `--mute` | |
+| Menu count, badge, film length | 13px | 500 / 600 | `--faint` / `--ink` | Tabular numerals |
 
 ## 3. Spacing and layout
 
@@ -75,7 +93,7 @@ Display headings are weight **500**, never bold. Only the wordmark uses 600.
 | Top bar padding | 24px × `--gutter` | 16px tall padding on phones |
 | Top-bar end gap | 40px | Between search and the links; 24px at ≤1100px, 18px at ≤760px, 14px on phones, with at least 12px between the mark and search |
 | Brand gap | 10px | Between the mark and the wordmark |
-| Sentence filter | max-width 1100px, centred, ~70px above it (the agent note takes the top of that space) | 56px from the sentence's count line to the grid |
+| Sentence filter | max-width 1200px, centred, ~70px above it (the agent note takes the top of that space) | 56px from the sentence's count line to the grid |
 | Site page | Back link, then the header 40px below, controls 48px below it, attribution 20px below, grid 40px below | Header max-width 900px, centred |
 | Browse grid (sites, pages, sections) | 4 columns, 22px column gap, 36px row gap | 3 columns below 1280px, 2 below 960px, 1 below 560px |
 
@@ -118,7 +136,7 @@ Chevrons and clear buttons are 14px in `--mute`.
   `#/liked` and a "Boards" one to `#/boards` (`--ink` while that view is open,
   `aria-current="page"`).
 - **Connect your agent** (`.connect-btn`, to `#/connect`) follows Boards: the
-  bar's one filled item, a 40px `--ink` pill with a white 20px plug icon and 15px
+  bar's one filled item, a 40px `--ink` pill with a white 20px plug icon and 16px/700
   label, 20px side padding, `#2a2a2a` on hover. `/agents` uses it without the icon.
 - **≤1100px**: the gap shrinks to 24px. **≤900px**: search hides behind its icon.
 - **≤760px**: the wordmark is hidden and the mark stands alone (the link keeps
@@ -145,12 +163,12 @@ is empty, and stays open while a query is set.
 
 ### Chip (`.chip`)
 An inline pill: `--chip` fill, `--r-pill`, no border, 36px tall, 14px side
-padding, 15px `--ink` text. An optional emoji or 20px icon sits on the left with
+padding, 16px/600 `--ink` text. An optional emoji or 20px icon sits on the left with
 an 8px gap. As a `<button>` it takes `--surface-2` on hover.
 
 ### Segmented control (`.seg`)
 A `--chip` track with 4px padding and `--r-pill`. Segments are 30px tall
-buttons with 14px side padding and `--mute` labels. The active segment
+buttons with 14px side padding and 16px/600 `--mute` labels. The active segment
 (`aria-pressed="true"`) is `--bg` white with `--ink` text and
 `0 1px 3px rgba(0,0,0,.1)`.
 
@@ -163,15 +181,15 @@ Sqrap film sits above the agent note as one `<button>` around its poster.
 - **Play button** (`.film-play`): a 72px circle in the centre (56px at ≤640px),
   `--bg` fill (`--surface` on hover), a solid `--ink` triangle, `--shadow-pop`.
 - **Length** (`.film-time`): a `0:43` pill 14px from the bottom right corner,
-  `--scrim` fill, `--bg` text at 12.5px, tabular numerals.
+  `--scrim` fill, `--bg` text at 13px/600, tabular numerals.
 - The poster has fixed dimensions and WebP sizes in `public/film/`, next to the
   film (`sqrap-film-1080-v3.mp4`, `sqrap-film-720-v3.mp4` at ≤640px). There is no
   `<video>` on the page until the button is pressed; the film then opens in the
   lightbox. Never put text over the poster beyond the length.
 
 ### Agent note (`.agent-note`)
-On the browse views only, one centred 14.5px `--mute` line above the sentence
-states Sqrap's claim to agents: the claim in 500 `--ink`, then links in `--ink`,
+On the browse views only, one centred 15px `--mute` line above the sentence
+states Sqrap's claim to agents: the claim in 700 `--ink`, then links in 600 `--ink`,
 underlined. It sits 24px under the top of the content (16px on phones) and the
 sentence's top padding shrinks to 38px (20px on phones), so the sentence moves
 down only by the line's height. It is server-rendered so agents that fetch the
@@ -182,7 +200,7 @@ On the browse views the headline is the filter, a centred sentence whose chips
 are the facets: "Show me [💳 Pricing ▾] [pages ▾] from [🤖 AI ▾] sites, on
 [🖥️ desktop ▾]". Sites lead with Industry ("Show me [AI ▾] [sites ▾] on
 [any device ▾]"); sections lead with Section type.
-- Type: 52px / 500, `--track-display`, line-height 1.45, `--ink`; 30px at
+- Type: 54px / 800, `--track-display`, line-height 1.45, `--ink`; 30px at
   ≤640px. It wraps naturally, and a connecting word never wraps away from its chip.
 - Chips are `.chip` at the sentence's size, ending in a `▾` in `--faint`. An
   unset facet reads "all", "any" or "any device" in `--faint`; a set one reads in
@@ -191,12 +209,12 @@ are the facets: "Show me [💳 Pricing ▾] [pages ▾] from [🤖 AI ▾] sites
 - The view noun (sites / pages / sections) is a chip too.
 - Secondary facets (page type or section where they are not the lead, color,
   theme, country) wait on a centred row under the sentence (about 16px of
-  visible space above it, 12px on phones) as `+ color` add-chips at UI size: plain `.chip`s (36px, 15px,
-  `--chip` fill, no border) with a `--mute` label that turns `--ink` on hover;
-  32px and 14.5px at ≤640px. Once set they join the
+  visible space above it, 12px on phones) as `+ color` add-chips at UI size: plain `.chip`s (36px, 16px,
+  `--chip` fill, no border) with an `--ink-2` label that turns `--ink` on hover;
+  32px and 15px at ≤640px. Once set they join the
   sentence ("in [● blue ×]", "in [🌙 dark ×] mode", "from [🇯🇵 Japan ×]") with a
   clear (×) in place of the caret. A search query reads "matching [“pricing” ×]".
-- Under the sentence and its add-chip row, one 17px `--mute` line: the count and the source promise ("214
+- Under the sentence and its add-chip row, one 18px `--mute` line (16px at ≤640px): the count and the source promise ("214
   pages · every screenshot links back to its source"), plus an underlined
   "Clear" (`.clear-link`) while any filter or query is set.
 - The sentence is a `role="group"` with an `aria-label`; each chip's accessible
@@ -216,15 +234,15 @@ There is no page number in the URL.
 The **menu** is a white popover with a `--line` border, `--r-lg`,
 `--shadow-pop` and 8px padding, 6px below its chip.
 - **Items** are 38px tall (44px in the phone bottom sheet), `--r-sm`, padded
-  0 12px 0 10px, with at least 24px between the label and the count. Counts are
-  12.5px `--faint` with tabular numerals, right-aligned.
+  0 12px 0 10px, with at least 24px between the label and the count. Labels are
+  16px/600. Counts are 13px `--faint` with tabular numerals, right-aligned.
 - **Icon slot** (`.ico`): filter menus give every item a fixed 20px slot with
   the emoji (16px), flag or color swatch centred in it, then 10px to the label,
   so all labels start at the same x. The "Any …" row has an empty slot and is
   followed by a 1px `--line` hairline (`.menu-sep`). Group headings
-  (`.menu-group`, e.g. regions in the country menu) indent to the label column.
+  (`.menu-group`, 15px `--faint`, e.g. regions in the country menu) indent to the label column.
 - **States**: hover and keyboard focus fill `--surface`, and focus adds the
-  `--accent` ring inset. The selected item has no fill: its label turns 500 and
+  `--accent` ring inset. The selected item has no fill: its label turns 700 and
   a 16px `--accent` check replaces its count.
 
 ### Cards (`.card`)
@@ -235,8 +253,8 @@ Site, page and section cards share one shape: a **frame** and a **caption**.
   `--chip` at 86% of the frame height with `--r-sm`. A section crop
   (`.is-section`) is full width on `--chip`, centred when short and cropped from
   the top when tall. Skeletons are the same frame on `--chip`.
-- **Caption** (`.cap`): one 15px line with ellipsis, 12px below the frame. The
-  lead is 500 `--ink`, then ` · `-separated details in `--mute`:
+- **Caption** (`.cap`): one 16px line with ellipsis, 12px below the frame. The
+  lead is 700 `--ink`, then ` · `-separated details in `--mute`:
   - site card: **Name** · industry · domain (desktop shot only; phone shot when
     the site has no desktop one)
   - page card: **Site** · pattern · domain
@@ -286,14 +304,14 @@ Site, page and section cards share one shape: a **frame** and a **caption**.
   with its source domain link.
 
 ### Site page (`#/app/<id>`)
-- **Back link** (`.back`): "← All sites", 14.5px `--mute` text, top-left under
+- **Back link** (`.back`): "← All sites", 15px/600 `--mute` text, top-left under
   the top bar.
-- **Header** (`.site-head`), centred: the site name as display type (48px/500,
+- **Header** (`.site-head`), centred: the site name as display type (48px/800,
   `--track-display`), the tagline in `--mute` (17px) below it, then two centred
   rows. No logo tile, ours or the site's.
   - **Actions** (`.site-actions`), 24px below, 8px apart: "Visit domain.com ↗"
     (`.visit-btn`), the primary action, a 44px full pill in `--ink` with `--bg`
-    text (16px/500, 22px side padding), `--ink-2` on hover, linking to the source;
+    text (16px/700, 22px side padding), `--ink-2` on hover, linking to the source;
     then Save (heart, `--accent` once saved) and Board as 44px round icon-only
     buttons (`.round-btn`: no fill, a `--line-2` border, a 20px icon, `--surface`
     on hover) with a `title` tooltip. On phones the row wraps and a long domain
@@ -306,14 +324,14 @@ Site, page and section cards share one shape: a **frame** and a **caption**.
   `.chip` buttons for the page patterns present on that platform, led by "All
   pages", each with its pattern emoji. The active chip is an `--ink` fill with
   white text.
-- **Attribution** (`.attribution`): "Screenshots captured … from domain", 14.5px
+- **Attribution** (`.attribution`): "Screenshots captured … from domain", 15px
   `--mute`, centred, the domain underlined in `--ink-2`.
 - The Pages and Sections grids are the browse grids and cards. "Sections" is a
-  `.group-title`: 28px/500, centred, 72px above the grid it heads.
+  `.group-title`: 29px/800, centred, 72px above the grid it heads.
 
 ### Lightbox
 A full-screen `--scrim` with Esc / ← / → and a focus trap; focus returns to the
-card that opened it. The bar: the site name at 500 over a `--mute` caption
+card that opened it. The bar: the site name at 700 over a 15px `--line-2` caption
 (type · path · platform · "2 of 9", one line with ellipsis), then, for a page,
 a "Save" `.chip` (`.lb-like`, the heart `--accent` once saved), a "Board" `.chip`
 (`.lb-board`, opens the board menu) and the domain as a
@@ -328,33 +346,34 @@ Closing stops and removes it, and focus returns to the film hero.
 
 ### Dialogs (About, Request removal, Sign in, API keys, Connect your agent)
 `--r-card` (24px), a `--line` hairline, `--shadow-pop`, 32px padding (24px on
-phones), at most 460px wide. The title is display type (28px/500,
-`--track-display`), the body `--ink-2`. Inputs are 44px `--r-pill` fields on
+phones), at most 460px wide. The title is display type (29px/800,
+26px on phones, `--track-display`), the body `--ink-2`. Inputs are 44px `--r-pill` fields on
 `--chip` with no border (the textarea uses `--r-lg`); placeholders are `--mute`
 and the focus ring stays `--accent`. An invalid field gets a 1px inset `--ink`
-ring. The primary button is a 40px full pill in `--ink` with white text;
+ring. Field labels are 16px/600 `--ink`. The primary button is a 40px full pill in `--ink`
+with 17px/700 white text;
 secondary actions ("Close") are `.chip` buttons.
 
 **Sign in** (`#auth`: sign in, sign up, and the emailed-link steps) is the same
 dialog at 420px, everything left-aligned but the footer. Top to bottom:
 - A 36px round `--chip` close button (`.dialog-close`, 16px X), 20px from the
   top right, instead of a "Close" chip.
-- The title, then a 16px `--mute` lead.
+- The title, then a 17px `--mute` lead.
 - "Continue with Google" (`.google-btn`): a full-width 48px pill, white with a
-  `--line-2` hairline, 16px/500 `--ink`, `--surface` on hover. Google's "G" sits
+  `--line-2` hairline, 17px/700 `--ink`, `--surface` on hover. Google's "G" sits
   at 20px, 12px left of the label. Its four brand colours are the one exception
   to the token rule: never recolour the logo, and never use them elsewhere.
-- An "or" divider (`.auth-or`): 14px `--mute` between two `--line` hairlines,
+- An "or" divider (`.auth-or`): 15px `--mute` between two `--line` hairlines,
   hidden whenever the Google button is.
-- The fields, with "Forgot password?" in 14.5px `--mute` at the right end of the
+- The fields, with "Forgot password?" in 15px `--mute` at the right end of the
   Password label row.
-- The submit button, a full-width 48px `--ink` pill, 16px/500.
-- A centred 13.5px `--mute` footer: the mode switch (link underlined in
+- The submit button, a full-width 48px `--ink` pill, 17px/700.
+- A centred 15px `--mute` footer: the mode switch (link underlined in
   `--ink-2`), then "Privacy · Terms".
 
 **API keys** (`#/keys`) is a dialog of the same kind: a list of keys
-(`.key-list`), one per row between `--line` hairlines, the name at 500 over a
-14.5px `--mute` line (prefix · created date) with a `.chip` "Revoke" on the
+(`.key-list`), one per row between `--line` hairlines, the name at 700 over a
+15px `--mute` line (prefix · created date) with a `.chip` "Revoke" on the
 right ("Confirm revoke" on the first press). A new key appears once in a box
 with a `--line-2` hairline and `--r-lg`, in monospace on `--chip`, with a `.chip`
 "Copy" beside it.
@@ -366,18 +385,18 @@ with a `--line-2` hairline and `--r-lg`, in monospace on `--chip`, with a `.chip
   white mark, a 36px dashed `--line-2` line, the plug icon in `--accent`, another
   line, and a 60px white tile with a `--line-2` hairline and a 28px terminal
   prompt icon. Tiles are `--r-lg`, gaps 10px. Never a third-party logo.
-- The title, then a 16px `--mute` lead.
+- The title, then a 17px `--mute` lead.
 - **Prompt card** (`.connect-card`): `--surface`, a `--line` hairline, `--r-lg`,
-  left-aligned 14.5px `--ink-2` in the UI font, 134px tall. It scrolls inside and
+  left-aligned 15px `--ink-2` in the UI font, 134px tall. It scrolls inside and
   fades out at the bottom until scrolled to the end. The key, masked until it is
   copied, sits in a small white pill with a `--line` hairline (`.connect-key`).
 - The status line, centred, only while it has something to say.
-- **Copy prompt**: a full-width 48px `--ink` pill, 16px/500, with an 18px copy
+- **Copy prompt**: a full-width 48px `--ink` pill, 17px/700, with an 18px copy
   icon that turns into a check while it reads "Copied".
-- A 13.5px `--mute` footnote: a 16px lock icon and a "Manage keys" link.
+- A 15px `--mute` footnote: a 16px lock icon and a "Manage keys" link.
 
 **Document pages** (`/terms`, `/agents`) use `.doc`: a 680px column, a 48px
-display headline, 24px section titles and 17px/500 `h3`s. A copyable snippet
+display headline, 24px/800 section titles and 18px/700 `h3`s. A copyable snippet
 (`.code-block`) is a muted label with a small outlined `.chip` "Copy" on the
 right, over monospace on `--chip` with `--r-lg` that scrolls sideways inside
 its box rather than widening the page.
@@ -390,7 +409,7 @@ empty state ("Nothing saved yet" with a "Browse sites" chip; "Sign in to see
 what you saved" with a "Sign in" chip).
 
 ### Empty and error states
-Centred: a display title (28px/500, `--track-display`), a muted line, and a
+Centred: a display title (29px/800, `--track-display`), a muted line, and a
 `.chip` button with an icon ("Clear filters", "Try again"). "No sites yet" has
 no button. The "Couldn't load more" retry under a list is a `.chip` too.
 

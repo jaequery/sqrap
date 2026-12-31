@@ -359,10 +359,22 @@ right ("Confirm revoke" on the first press). A new key appears once in a box
 with a `--line-2` hairline and `--r-lg`, in monospace on `--chip`, with a `.chip`
 "Copy" beside it.
 
-**Connect your agent** (`#/connect`) is the same dialog at 560px: a lead, the
-prompt (`.connect-prompt`, 13.5px monospace on `--chip`, `--r-lg`, 16px padding,
-wrapped), a status line, "Copy prompt" (primary) and "Close", then a 14.5px
-`--mute` note with a "Manage keys" link. The key in the prompt is masked.
+**Connect your agent** (`#/connect`) is the same dialog, centred, top to bottom:
+- **Close** (`.connect-close`): a 36px round `--chip` button with a 16px X, 20px
+  from the top right corner, instead of a "Close" chip.
+- **Link-up row** (`.connect-link`, decorative): a 60px `--ink` tile with the
+  white mark, a 36px dashed `--line-2` line, the plug icon in `--accent`, another
+  line, and a 60px white tile with a `--line-2` hairline and a 28px terminal
+  prompt icon. Tiles are `--r-lg`, gaps 10px. Never a third-party logo.
+- The title, then a 16px `--mute` lead.
+- **Prompt card** (`.connect-card`): `--surface`, a `--line` hairline, `--r-lg`,
+  left-aligned 14.5px `--ink-2` in the UI font, 134px tall. It scrolls inside and
+  fades out at the bottom until scrolled to the end. The key, masked until it is
+  copied, sits in a small white pill with a `--line` hairline (`.connect-key`).
+- The status line, centred, only while it has something to say.
+- **Copy prompt**: a full-width 48px `--ink` pill, 16px/500, with an 18px copy
+  icon that turns into a check while it reads "Copied".
+- A 13.5px `--mute` footnote: a 16px lock icon and a "Manage keys" link.
 
 **Document pages** (`/terms`, `/agents`) use `.doc`: a 680px column, a 48px
 display headline, 24px section titles and 17px/500 `h3`s. A copyable snippet

@@ -114,26 +114,38 @@ export default function Page() {
 
       <dialog id="auth" aria-labelledby="auth-title">
         <h2 id="auth-title">Sign in</h2>
-        <a className="chip chip-outline google-btn" id="auth-google" href="/api/auth/google/start" hidden>Continue with Google</a>
+        <p className="auth-lead" id="auth-lead" hidden></p>
+        <a className="google-btn" id="auth-google" href="/api/auth/google/start" hidden>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+          </svg>
+          Continue with Google
+        </a>
+        <div className="auth-or" id="auth-or" hidden>or</div>
         <form id="auth-form" noValidate>
-          <p className="auth-lead" id="auth-lead" hidden></p>
           <label className="field" data-field="email">Email
             <input name="email" type="email" autoComplete="email" placeholder="you@example.com" required maxLength={254} />
             <small className="err" hidden></small>
           </label>
-          <label className="field" data-field="password"><span id="auth-password-label">Password</span>
-            <input name="password" type="password" autoComplete="current-password" required maxLength={200} />
-            <small className="err" hidden></small>
-          </label>
-          <p className="auth-forgot" id="auth-forgot" hidden><a className="link" href="#/forgot">Forgot password?</a></p>
-          <p className="form-status" id="auth-status" role="status"></p>
-          <div className="row">
-            <button className="btn-primary" type="submit" id="auth-submit">Sign in</button>
-            <button className="chip" type="button" id="auth-close">Close</button>
+          {/* Not a wrapping <label>: "Forgot password?" must stay out of the field's name and clicks. It follows the input so Tab reaches the password first. */}
+          <div className="field auth-password" data-field="password">
+            <label htmlFor="auth-password" id="auth-password-label">Password</label>
+            <input id="auth-password" name="password" type="password" autoComplete="current-password" required maxLength={200} aria-describedby="auth-password-err" />
+            <a className="auth-forgot" id="auth-forgot" href="#/forgot" hidden>Forgot password?</a>
+            <small className="err" id="auth-password-err" hidden></small>
           </div>
+          <p className="form-status" id="auth-status" role="status"></p>
+          <button className="btn-primary" type="submit" id="auth-submit">Sign in</button>
         </form>
-        <p className="auth-switch" id="auth-switch-row"><span id="auth-switch-text"></span> <a className="link" id="auth-switch" href="#/signup">Sign up</a></p>
-        <p className="auth-switch"><a className="link" href="/privacy">Privacy</a> · <a className="link" href="/terms">Terms</a></p>
+        {/* After the form, so the dialog does not open with focus on it. */}
+        <button className="dialog-close" type="button" id="auth-close" aria-label="Close">
+          <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+        <p className="auth-foot" id="auth-switch-row"><span id="auth-switch-text"></span> <a className="link" id="auth-switch" href="#/signup">Sign up</a></p>
+        <p className="auth-foot"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
       </dialog>
 
       {/* #/connect: lib/sqrap.js fills in the prompt. The key in it is masked until Copy creates one. */}

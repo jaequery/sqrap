@@ -562,17 +562,50 @@ dialog .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .auth-forgot { margin: -4px 0 8px; font-size: 14.5px; }
 .auth-forgot[hidden], .auth-lead[hidden], #auth-form .field[hidden], #auth-form .row [hidden], .auth-switch[hidden] { display: none; }
 
-/* Connect your agent dialog: the prompt in monospace on --chip, wrapped. */
-#connect { max-width: 560px; }
-.connect-prompt {
-  margin: 0; padding: 16px; border-radius: var(--r-lg); background: var(--chip);
-  font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0;
-  white-space: pre-wrap; overflow-wrap: anywhere;
+/* Connect your agent dialog: Sqrap plugged into an agent, the prompt in a card
+   that scrolls inside and fades out at the bottom, then one full-width button. */
+#connect { text-align: center; }
+#connect h2 { margin-bottom: 8px; }
+.connect-close {
+  position: absolute; top: 20px; right: 20px; display: grid; place-items: center;
+  width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--r-pill);
+  background: var(--chip); cursor: pointer;
 }
-#connect .form-status { margin: 12px 0 0; }
+.connect-close:hover { background: var(--surface-2); }
+.connect-close svg.i { width: 16px; height: 16px; }
+.connect-link { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px 0 26px; color: var(--accent); }
+.connect-tile {
+  display: grid; place-items: center; flex: none; width: 60px; height: 60px;
+  border: 1px solid var(--line-2); border-radius: var(--r-lg); background: var(--bg); color: var(--ink);
+}
+.connect-tile.is-sqrap { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.connect-tile svg { width: 28px; height: 28px; }
+.connect-wire { flex: none; width: 36px; border-top: 1px dashed var(--line-2); }
+#connect .connect-lead { margin: 0; color: var(--mute); font-size: 16px; line-height: 1.45; }
+.connect-card { position: relative; margin: 24px 0 16px; text-align: left; }
+.connect-prompt {
+  height: 134px; padding: 16px 18px; overflow-y: auto; scrollbar-width: thin;
+  border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface);
+  color: var(--ink-2); font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+/* The fade over the last visible lines; gone once the prompt is scrolled to its end. */
+.connect-card::after {
+  content: ""; position: absolute; inset: auto 1px 1px; height: 64px; pointer-events: none;
+  border-radius: 0 0 var(--r-lg) var(--r-lg); background: linear-gradient(transparent, var(--surface));
+}
+.connect-card.at-end::after { display: none; }
+#connect .connect-prompt p { margin: 0 0 10px; }
+#connect .connect-prompt p:last-child { margin: 0; }
+.connect-key {
+  padding: 1px 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+#connect .form-status { margin: 0 0 16px; }
+#connect .btn-primary { justify-content: center; gap: 8px; width: 100%; height: 48px; margin: 0; font-size: 16px; font-weight: 500; }
+#connect .btn-primary svg.i { width: 18px; height: 18px; }
 #connect .btn-primary:disabled { opacity: 0.4; cursor: default; }
-#connect .connect-note { margin: 16px 0 0; color: var(--mute); font-size: 14.5px; }
-#connect .connect-note .link { color: inherit; }
+#connect .connect-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 16px 0 0; color: var(--mute); font-size: 13.5px; }
+.connect-note svg.i { width: 16px; height: 16px; }
 
 /* API keys dialog: the new key once, then the list of keys with a revoke chip each. */
 dialog code { font: 13.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0; }
@@ -766,6 +799,7 @@ dialog p code { padding: 1px 6px; border-radius: var(--r-sm); background: var(--
   .lb-similar span { display: none; }
   .lb-status { right: 12px; }
   dialog { padding: 24px; }
+  .connect-link { margin-top: 40px; } /* clear of the close button */
   .toolbar.is-sentence { padding-top: 36px; }
   .film-hero { margin-top: 20px; border-radius: var(--r-lg); }
   .film-play { width: 56px; height: 56px; }

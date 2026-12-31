@@ -138,15 +138,27 @@ export default function Page() {
 
       {/* #/connect: lib/sqrap.js fills in the prompt. The key in it is masked until Copy creates one. */}
       <dialog id="connect" aria-labelledby="connect-title">
-        <h2 id="connect-title">Connect your agent</h2>
-        <p>Copy this prompt and paste it into Claude Code, Cursor or any agent. It sets itself up.</p>
-        <pre className="connect-prompt" id="connect-prompt" tabIndex={0} aria-label="Prompt for your agent"></pre>
-        <p className="form-status" id="connect-status" role="status"></p>
-        <div className="row">
-          <button className="btn-primary" type="button" id="connect-copy">Copy prompt</button>
-          <button className="chip" type="button" id="connect-close">Close</button>
+        <button className="connect-close" type="button" id="connect-close" aria-label="Close">
+          <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+        <div className="connect-link" aria-hidden="true">
+          <span className="connect-tile is-sqrap"><Mark /></span>
+          <span className="connect-wire"></span>
+          <svg className="i" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0V8ZM12 17v4" /></svg>
+          <span className="connect-wire"></span>
+          <span className="connect-tile"><svg className="i" viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M12.5 17H19" /></svg></span>
         </div>
-        <p className="connect-note">The prompt holds your private key, so share it only with your own agent. <a className="link" href="#/keys">Manage keys</a></p>
+        <h2 id="connect-title">Connect your agent</h2>
+        <p className="connect-lead">Copy one prompt and paste it into Claude Code, Cursor or any agent. It sets itself up.</p>
+        <div className="connect-card" id="connect-card">
+          <div className="connect-prompt" id="connect-prompt" tabIndex={0} role="group" aria-label="Prompt for your agent"></div>
+        </div>
+        <p className="form-status" id="connect-status" role="status"></p>
+        <button className="btn-primary" type="button" id="connect-copy">Copy prompt</button>
+        <p className="connect-note">
+          <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></svg>
+          Holds your private key. <a className="link" href="#/keys">Manage keys</a>
+        </p>
       </dialog>
 
       <dialog id="keys" aria-labelledby="keys-title">
